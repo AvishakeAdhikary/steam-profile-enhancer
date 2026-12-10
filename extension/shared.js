@@ -1,5 +1,5 @@
 /* SPE Uploader: constants shared by the background, Steam content script and popup (plain script). */
-/* eslint-disable no-unused-vars */
+/* eslint-disable @typescript-eslint/no-unused-vars -- SPE is a global read by the other extension scripts */
 var SPE = {
   /** Steam's browser upload page (Artwork). Workshop and screenshot uploads use the same form with different hidden values. */
   UPLOAD_URL: "https://steamcommunity.com/sharedfiles/edititem/767/3/",

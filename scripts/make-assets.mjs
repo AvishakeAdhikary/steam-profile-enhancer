@@ -8,7 +8,7 @@
  * Run it after changing tool titles or the art: `npm run assets`.
  * It needs the gallery to be built first (`node scripts/build-gallery.mjs`).
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
