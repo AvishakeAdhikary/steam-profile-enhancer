@@ -1,0 +1,12 @@
+name = "spe-proxy"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Lock this to your GitHub Pages origin, e.g. "https://<you>.github.io". "*" allows any site.
+ALLOWED_ORIGINS = "*"
+# Extra host suffixes /media may fetch (comma-separated). Steam CDNs are always allowed.
+MEDIA_HOSTS = ""
+
+# Optional: enables /steam-api (achievement word planner).
+#   wrangler secret put STEAM_API_KEY
