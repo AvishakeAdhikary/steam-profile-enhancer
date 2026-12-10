@@ -23,31 +23,8 @@ export async function proxyJson<T>(proxyBase: string, path: string, params: Reco
   return r.json() as Promise<T>;
 }
 
-export interface ImportedProfile {
-  url: string;
-  steamid: string | null;
-  name: string;
-  realName: string;
-  level: number;
-  avatar: string | null;
-  frame: string | null;
-  background: { kind: "image" | "video"; url: string; mp4?: string | null; poster?: string | null } | null;
-  summary: string;
-  badgeCount: number;
-  gameCount: number;
-}
-
-export interface ShopItem {
-  id: string;
-  appid: number;
-  name: string;
-  cost: number;
-  animated: boolean;
-  thumb: string | null;
-  image: string | null;
-  webm: string | null;
-  mp4: string | null;
-}
+import type { ImportedProfile, ShopItem } from "./steam/profile-parse";
+export type { ImportedProfile, ShopItem };
 
 export const fetchProfile = (proxy: string, url: string) => proxyJson<ImportedProfile>(proxy, "/profile", { url });
 

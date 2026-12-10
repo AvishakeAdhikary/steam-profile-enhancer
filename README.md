@@ -13,7 +13,7 @@ A free, local-first suite for making Steam profile showcases. Files are processe
 | **Profile** | `/preview` (every showcase type; PNG and MP4/WebM export; optional import from Steam), `/planner` (level, XP, points, slots), `/avatar` |
 | **Text** | `/text/info-box`, `/text/center`, `/text/name`, `/text/about`, `/text/art`, `/text/guide`, `/text/achievement-word` |
 | **Media** | `/convert` (to GIF, MP4, WebM, APNG, WebP, PNG, JPG, frames or a sprite sheet), `/optimizer`, `/loop`, `/hexfix`, `/upscale` (classic filters or on-device AI) |
-| **Library** | `/library` (projects, `.spe` import and export), `/kit` (whole profile in one ZIP), `/backgrounds` (Points Shop browser), `/gallery` (community designs), `/uploader` (browser extension), `/guide`, `/settings` |
+| **Library** | `/library` (projects, `.spe` import and export), `/kit` (whole profile in one ZIP), `/backgrounds` (Points Shop browser), `/gallery` (community designs), `/uploader` (browser extension and drop-a-zip queue), `/connect` (profile import setup), `/guide`, `/settings` |
 
 **Inputs:** MP4, MOV, WebM, MKV, AVI, WMV, FLV, MPEG, TS, 3GP, OGV, GIF, APNG, WebP, AVIF, PNG, JPG, BMP, ICO, SVG, TIFF, HEIC and PSD. The real format is detected from the file's bytes; uncommon codecs are decoded with ffmpeg.wasm.
 
@@ -30,7 +30,7 @@ A free, local-first suite for making Steam profile showcases. Files are processe
 ## Develop
 
 ```sh
-npm install          # also copies ffmpeg + ONNX Runtime into public/, packs the extension, builds the gallery
+npm install          # also copies ffmpeg + ONNX Runtime into public/, packs the extension and proxy, builds the gallery
 npm run dev
 npm run typecheck
 npm test             # Vitest unit tests
@@ -57,7 +57,11 @@ node scripts/serve-out.mjs   # http://localhost:4173/steam-profile-enhancer/
 
 ## Uploader extension
 
-`extension/` is a small Manifest V3 extension for Chrome, Edge and Firefox. Exporters get a **send to uploader** button; on Steam's upload page the extension attaches each file in order, fills in the title and applies the hidden settings for Workshop, long-artwork or screenshot uploads. You tick Steam's agreement and press Save yourself (auto-save is opt-in). The build packs it into `public/downloads/spe-uploader.zip`; install steps are on the `/uploader` page.
+`extension/` is a small Manifest V3 extension for Chrome, Edge and Firefox. Exporters get a **send to uploader** button, and the `/uploader` page takes a dropped kit zip or loose images to queue by hand. On Steam's upload page the extension attaches each file in order, fills in the title and sets the hidden fields for long artwork. You tick Steam's agreement and press Save yourself (auto-save is opt-in). It also reads public Steam profile pages and the Points Shop for the site (logged out, nothing else), so profile import works without a proxy.
+
+The build packs two zips, because Chrome rejects `background.scripts` in MV3 and Firefox has no MV3 service workers: `public/downloads/spe-uploader-chrome.zip` (from `manifest.json`) and `spe-uploader-firefox.zip` (with `manifest.firefox.json` merged in).
+
+> **Workshop and screenshot uploads:** since 2 December 2026 Steam reportedly saves everything sent from its upload page as Artwork, so the old `consumer_app_id=480` / `file_type` values no longer make Workshop items or screenshots. The site and the extension say so before you upload. Artwork and Featured Artwork are unaffected.
 
 ## Community gallery
 
@@ -65,7 +69,7 @@ Entries live in `gallery/<slug>/` (`entry.json`, `project.spe`, optional preview
 
 ## Optional proxy
 
-Static sites can't read Steam pages, the Points Shop or the Steam Web API, because those don't send CORS headers. `proxy/` contains a small Cloudflare Worker for profile import, the backgrounds browser, Steam CDN media and the achievement word planner. See [proxy/README.md](proxy/README.md). Every other tool works without it.
+Static sites can't read Steam pages, the Points Shop or the Steam Web API, because those don't send CORS headers (Steam's image CDNs do, so media loads directly). The SPE extension covers profile import and the Points Shop. `proxy/` is a small Cloudflare Worker for people who can't install extensions, and for the achievement word planner (it keeps the Steam API key server-side). The build also writes it as one plain-JavaScript file, `public/downloads/spe-proxy.js`, so the `/connect` page can walk anyone through pasting it into Cloudflare's dashboard without a command line. See [proxy/README.md](proxy/README.md). Every other tool works without it.
 
 ## Layout
 

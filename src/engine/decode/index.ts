@@ -5,6 +5,7 @@
  */
 import { sniffFile, type MediaFormat, type SniffResult } from "../sniff";
 import { ffmpegRun, toPlayableMp4 } from "../ffmpeg";
+import { snapFps } from "../scene/interp";
 
 /** Decode failures with a user-facing message and a kind for the UI. */
 export class DecodeError extends Error {
@@ -296,8 +297,63 @@ async function loadVideo(url: string): Promise<HTMLVideoElement> {
   return v;
 }
 
-function videoSource(file: Blob, name: string, format: MediaFormat, url: string, v: HTMLVideoElement, notes: string[]): FrameSource {
+type RVFC = (cb: (now: number, meta: { mediaTime: number; presentedFrames: number }) => void) => number;
+
+/**
+ * The browser doesn't expose a video's frame rate, so play ~0.6 s muted and time the frames it presents.
+ * Falls back to decoded-frame counts, then to 30.
+ */
+export async function measureVideoFps(v: HTMLVideoElement): Promise<number> {
+  const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: RVFC }).requestVideoFrameCallback?.bind(v);
+  // frames are only presented for elements in the document; park it out of sight while measuring
+  const parked = !v.isConnected && typeof document !== "undefined";
+  if (parked) {
+    v.style.cssText = "position:fixed;left:-9999px;top:0;width:16px;height:16px;opacity:0;pointer-events:none";
+    v.setAttribute("aria-hidden", "true");
+    document.body.appendChild(v);
+  }
+  const times: number[] = [];
+  const startFrames = v.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+  const t0 = performance.now();
+  try {
+    await new Promise<void>((resolve) => {
+      const stop = setTimeout(resolve, 900);
+      if (rvfc) {
+        const cb: Parameters<RVFC>[0] = (_now, meta) => {
+          times.push(meta.mediaTime);
+          if (times.length >= 16) {
+            clearTimeout(stop);
+            resolve();
+          } else rvfc(cb);
+        };
+        rvfc(cb);
+      }
+      v.play().catch(() => {
+        clearTimeout(stop);
+        resolve();
+      });
+    });
+  } finally {
+    v.pause();
+  }
+  const played = v.currentTime;
+  const frames = (v.getVideoPlaybackQuality?.().totalVideoFrames ?? 0) - startFrames;
+  v.currentTime = 0;
+  if (parked) v.remove();
+  const deltas = times
+    .slice(1)
+    .map((t, i) => t - times[i])
+    .filter((d) => d > 0.002)
+    .sort((a, b) => a - b);
+  // a slow machine drops frames, which only makes gaps longer: the short ones are the real frame time
+  if (deltas.length >= 4) return snapFps(1 / deltas[Math.floor(deltas.length * 0.25)]);
+  if (frames > 5 && played > 0.2 && performance.now() - t0 > 200) return snapFps(frames / played);
+  return 30;
+}
+
+async function videoSource(file: Blob, name: string, format: MediaFormat, url: string, v: HTMLVideoElement, notes: string[]): Promise<FrameSource> {
   const durationMs = Number.isFinite(v.duration) ? v.duration * 1000 : 10000;
+  const fps = await measureVideoFps(v).catch(() => 30);
   let seeking: Promise<void> = Promise.resolve();
   const seek = (t: number) => {
     seeking = seeking.then(async () => {
@@ -320,8 +376,8 @@ function videoSource(file: Blob, name: string, format: MediaFormat, url: string,
     width: v.videoWidth,
     height: v.videoHeight,
     durationMs,
-    fps: 30,
-    frameCount: Math.round((durationMs / 1000) * 30),
+    fps,
+    frameCount: Math.round((durationMs / 1000) * fps),
     bytes: file.size,
     url,
     async getFrame(t) {

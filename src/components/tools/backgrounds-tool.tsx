@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchShop, proxyFile, type ShopItem } from "@/lib/proxy";
+import { proxyFile, type ShopItem } from "@/lib/proxy";
+import { CONNECT_PAGE, loadShop } from "@/lib/steam-net";
+import { extensionCanFetch, UPLOADER_PAGE, useUploader } from "@/lib/extension";
 import { useSettings } from "@/store/settings";
 import { useProfile } from "@/store/profile";
 import { putBlob } from "@/lib/idb";
@@ -69,6 +71,8 @@ function Card({ it, proxy }: { it: ShopItem; proxy: string }) {
 
 export function BackgroundsTool() {
   const proxy = useSettings((s) => s.proxyUrl);
+  const ext = useUploader();
+  const connected = !!proxy || extensionCanFetch(ext);
   const [q, setQ] = useState("");
   const [type, setType] = useState<TypeFilter>("all");
   const [sort, setSort] = useState<"popular" | "new">("popular");
@@ -78,10 +82,10 @@ export function BackgroundsTool() {
 
   const load = useCallback(
     async (cursor?: string) => {
-      if (!proxy) return;
+      if (!connected) return;
       setBusy(true);
       try {
-        const r = await fetchShop(proxy, { q, type, cursor, sort });
+        const r = await loadShop({ q, type, cursor, sort }, proxy);
         setItems((old) => (cursor ? [...old, ...r.items] : r.items));
         setNext(r.next);
       } catch (e) {
@@ -90,7 +94,7 @@ export function BackgroundsTool() {
         setBusy(false);
       }
     },
-    [proxy, q, type, sort],
+    [proxy, connected, q, type, sort],
   );
 
   useEffect(() => {
@@ -99,22 +103,35 @@ export function BackgroundsTool() {
     // search as you type (debounced); filters reload
   }, [load]);
 
-  if (!proxy)
+  if (!connected)
     return (
       <div>
         <PageHeader n="06.3" title="Backgrounds" prompt="browse Points Shop backgrounds" />
-        <Panel n="!" title="proxy needed">
-          <p className="text-sm text-muted-foreground">
-            Steam&apos;s shop data isn&apos;t readable from a static site directly. Deploy the small optional proxy (see <code>proxy/README.md</code>) and paste its URL in{" "}
-            <Link href="/settings/" className="text-signal-soft underline">
-              settings
-            </Link>
-            . Everything else in SPE works without it. You can still drop any background file into the{" "}
-            <Link href="/background/" className="text-signal-soft underline">
-              background cutter
-            </Link>
-            .
-          </p>
+        <Panel n="!" title="connect to Steam first">
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>Steam doesn&apos;t let other websites read its Points Shop, so this browser needs a little help. The easiest way:</p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>
+                Install the free{" "}
+                <Link href={UPLOADER_PAGE} className="text-signal-soft underline">
+                  SPE extension
+                </Link>{" "}
+                (about a minute; it also uploads your showcases for you).
+              </li>
+              <li>Come back to this page. It loads the shop by itself.</li>
+            </ol>
+            <p>
+              Other ways, including your own free Cloudflare proxy, are on{" "}
+              <Link href={CONNECT_PAGE} className="text-signal-soft underline">
+                connect to Steam
+              </Link>
+              . You can always drop a background file you already have into the{" "}
+              <Link href="/background/" className="text-signal-soft underline">
+                background cutter
+              </Link>
+              .
+            </p>
+          </div>
         </Panel>
       </div>
     );

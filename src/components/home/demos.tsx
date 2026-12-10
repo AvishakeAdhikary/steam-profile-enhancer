@@ -569,6 +569,28 @@ const Uploader = () => (
   </Frame>
 );
 
+const Connect = () => (
+  <Frame tone="#10131a">
+    <div className="absolute inset-x-[8%] top-[10%] flex items-center gap-[1.4cqw] rounded-[0.8cqw] border border-white/15 bg-black/40 px-[1.6cqw] py-[1.2cqw] font-mono text-[2.6cqw] text-[#cfd6de]">
+      <span className="text-[#8a97a5]">steamcommunity.com/id/</span>
+      <span className="d-type inline-block overflow-hidden whitespace-nowrap align-bottom" style={{ "--chars": 8 } as CSSProperties}>
+        yourname
+      </span>
+      <span className="ml-auto rounded-[0.6cqw] bg-[#9f0712] px-[1.4cqw] py-[0.4cqw] text-[2.2cqw] text-white">import</span>
+    </div>
+    <div className="d-pop absolute inset-x-[8%] bottom-[10%] top-[34%] flex items-center gap-[3cqw] rounded-[1cqw] bg-gradient-to-r from-[#2a1d3f] to-[#13202e] p-[3cqw]" style={d(1.2)}>
+      <span className="relative h-[16cqw] w-[16cqw] shrink-0 rounded-[0.6cqw] bg-gradient-to-br from-[#5aa9d6] to-[#2b3d55] ring-[0.5cqw] ring-[#e0b04c]" />
+      <span className="space-y-[1.4cqw]">
+        <span className="block text-[4cqw] font-semibold text-white">yourname</span>
+        <span className="flex items-center gap-[1.2cqw] text-[2.6cqw] text-[#cfd6de]">
+          Level <span className="grid h-[5cqw] w-[5cqw] place-items-center rounded-full border-[0.4cqw] border-[#e0b04c] text-[2.4cqw]">42</span>
+        </span>
+        <span className="block text-[2.4cqw] text-[#56d57b]">✓ avatar · frame · background</span>
+      </span>
+    </div>
+  </Frame>
+);
+
 const Settings = () => (
   <Frame tone="#12151c">
     <div className="absolute inset-x-[10%] top-1/2 -translate-y-1/2 space-y-[3cqw] text-[3.2cqw] text-[#cfd6de]">
@@ -619,6 +641,7 @@ const DEMOS: Record<string, () => ReactNode> = {
   guide: Guide,
   gallery: Gallery,
   uploader: Uploader,
+  connect: Connect,
   settings: Settings,
 };
 

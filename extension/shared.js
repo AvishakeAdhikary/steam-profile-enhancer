@@ -8,7 +8,9 @@ var SPE = {
   MODES: {
     artwork: { label: "Artwork", fields: {} },
     "artwork-long": { label: "Artwork (long)", fields: { image_width: "1000", image_height: "1" } },
-    workshop: { label: "Workshop item", fields: { consumer_app_id: "480", file_type: "0", visibility: "0" } },
-    screenshot: { label: "Screenshot", fields: { file_type: "5", image_width: "1000", image_height: "1" } },
+    workshop: { label: "Workshop item", fields: { consumer_app_id: "480", file_type: "0", visibility: "0" }, locked: true },
+    screenshot: { label: "Screenshot", fields: { file_type: "5", image_width: "1000", image_height: "1" }, locked: true },
   },
+  /** reported since 2 Dec 2026: Steam sets the item type on its server, so these hidden values are ignored */
+  LOCK_NOTE: "Since 2 December 2026 Steam saves files from this page as Artwork, whatever type SPE asks for. This file will land as Artwork, not in a Workshop or Screenshot showcase.",
 };

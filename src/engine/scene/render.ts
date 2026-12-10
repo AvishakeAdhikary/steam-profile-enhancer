@@ -7,6 +7,7 @@ import { LOOK_BY_ID } from "./looks";
 import { drawParticles } from "./particles";
 import { drawText, fontString } from "./text";
 import type { Layer, MediaLayer, Scene, ShapeLayer, StillAnim, TextLayer } from "./types";
+import { blendFrames, estimateFlow, interpPosition, motionInterp, needsInterp, type Flow, type InterpMode } from "./interp";
 
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
 type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -170,6 +171,55 @@ export class SceneRenderer {
     return this.canvas;
   }
 
+  /* frame generation: two neighbouring source frames, cropped and scaled once, then mixed */
+  private interpCache = new Map<string, ImageData>();
+  private flowCache = new Map<string, Flow>();
+  private interpOut: AnyCanvas | null = null;
+
+  private async grab(src: FrameSource, t: number, crop: { sx: number; sy: number; sw: number; sh: number }, w: number, h: number): Promise<ImageData> {
+    const key = `${src.id}|${Math.round(t * 1000)}|${w}x${h}|${crop.sx},${crop.sy},${crop.sw},${crop.sh}`;
+    const hit = this.interpCache.get(key);
+    if (hit) return hit;
+    const c = makeCanvas(w, h);
+    const x = c.getContext("2d", { willReadFrequently: true }) as Ctx;
+    x.drawImage(await src.getFrame(t), crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+    const img = x.getImageData(0, 0, w, h);
+    this.interpCache.set(key, img);
+    while (this.interpCache.size > 6) this.interpCache.delete(this.interpCache.keys().next().value!);
+    return img;
+  }
+
+  private async interpFrame(src: FrameSource, l: MediaLayer, lt: number, mode: InterpMode, crop: { sx: number; sy: number; sw: number; sh: number }, destSide: number, cap: number): Promise<AnyCanvas | null> {
+    const fd = 1000 / src.fps;
+    const lo = l.trimStart, hi = l.trimEnd || src.durationMs;
+    const { j, alpha } = interpPosition(lt, src.fps);
+    // keep both frames inside the trimmed clip; at the loop seam the next frame is the clip's first
+    const ta = Math.min(Math.max(lo, (j + 0.5) * fd), hi - 1);
+    let tb = (j + 1.5) * fd;
+    if (tb >= hi) tb = lo + Math.min(fd / 2, hi - lo - 1);
+    if (tb < lo) tb = lo;
+    // work at the size the layer is drawn at (never above the source, never above the cap)
+    const k = Math.min(1, Math.min(destSide, cap) / Math.max(crop.sw, crop.sh));
+    const w = Math.max(1, Math.round(crop.sw * k)), h = Math.max(1, Math.round(crop.sh * k));
+    if (alpha < 0.02 || alpha > 0.98 || Math.abs(ta - tb) < 1) return null;
+    const A = await this.grab(src, ta, crop, w, h);
+    const B = await this.grab(src, tb, crop, w, h);
+    let mixed: ImageData;
+    if (mode === "motion") {
+      const fk = `${src.id}|${Math.round(ta)}|${Math.round(tb)}|${w}x${h}`;
+      let flow = this.flowCache.get(fk);
+      if (!flow) {
+        flow = estimateFlow(A, B);
+        this.flowCache.set(fk, flow);
+        while (this.flowCache.size > 4) this.flowCache.delete(this.flowCache.keys().next().value!);
+      }
+      mixed = motionInterp(A, B, alpha, flow);
+    } else mixed = blendFrames(A, B, alpha);
+    const out = this.interpOut && this.interpOut.width === w && this.interpOut.height === h ? this.interpOut : (this.interpOut = makeCanvas(w, h));
+    (out.getContext("2d") as Ctx).putImageData(mixed, 0, 0);
+    return out;
+  }
+
   private applyClip(layer: Layer, layout?: ShowcaseLayout | null) {
     if (!layout) return;
     let rects = null as null | { x: number; y: number; w: number; h: number }[];
@@ -194,14 +244,26 @@ export class SceneRenderer {
     }
     let lt = l.trimStart + local;
     if (l.reverse && span) lt = l.trimStart + span - local;
-    const frame = rc.exact ? await src.getFrame(lt) : src.previewFrame(lt);
-    if (!frame) return;
-
     const c = l.crop;
-    const sx = c ? c.x * src.width : 0, sy = c ? c.y * src.height : 0;
-    const sw = c ? c.w * src.width : src.width, sh = c ? c.h * src.height : src.height;
+    let sx = c ? c.x * src.width : 0, sy = c ? c.y * src.height : 0;
+    let sw = c ? c.w * src.width : src.width, sh = c ? c.h * src.height : src.height;
     const dw = sw * l.baseScale * l.scale, dh = sh * l.baseScale * l.scale;
     if (dw < 0.5 || dh < 0.5) return;
+
+    let frame: CanvasImageSource | null = null;
+    const mode = l.interp ?? "off";
+    if (rc.exact && mode !== "off" && src.durationMs > 0 && needsInterp(src.fps, scene.fps, l.speed)) {
+      const made = await this.interpFrame(src, l, lt, mode, { sx, sy, sw, sh }, Math.max(dw, dh) * (rc.scale ?? 1), Math.max(scene.width, scene.height) * 1.5);
+      if (made) {
+        frame = made;
+        sx = 0;
+        sy = 0;
+        sw = made.width;
+        sh = made.height;
+      }
+    }
+    if (!frame) frame = rc.exact ? await src.getFrame(lt) : src.previewFrame(lt);
+    if (!frame) return;
 
     const needPixels = l.chroma.enabled || !isNeutral(l.adjust) || !!l.maskId || l.effect === "light" || l.effect === "outline" || l.effect === "sticker" || l.effect === "aura";
     let img: CanvasImageSource = frame;

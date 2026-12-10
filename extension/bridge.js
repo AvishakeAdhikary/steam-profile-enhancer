@@ -17,6 +17,10 @@
     if (e.source !== window || !e.data || e.data.source !== "spe-app") return;
     const m = e.data;
     if (m.type === "uploader:ping") return reply({ type: "uploader:pong", id: m.id, version: VERSION });
+    if (m.type === "uploader:net") {
+      const r = await send({ type: "net:get", url: String(m.url || "") });
+      return reply({ type: "uploader:net-result", id: m.id, ok: !!(r && r.ok), status: (r && r.status) || 0, text: (r && r.text) || "", error: (r && r.error) || (r ? undefined : "the extension didn't answer") });
+    }
     if (m.type === "uploader:queue") {
       try {
         const job = m.job;

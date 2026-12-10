@@ -8,6 +8,8 @@ import { getFx } from "@/engine/gl/fx";
 import { MEDIA } from "@/store/media";
 import { useCaps } from "@/store/caps";
 import { Button, Field, NumberInput, Segmented, Slider, Toggle, ColorInput } from "@/components/ui";
+import { TrimControl } from "@/components/ui/range";
+import { FPS_CHOICES, FrameGen } from "@/components/studio/panels";
 import { cn, fmtBytes, fmtMs } from "@/lib/cn";
 import type { PostFx } from "@/engine/scene/types";
 
@@ -223,24 +225,18 @@ export function EditControls({ src, edit, set, widthPresets = [630, 506, 480, 32
       </div>
       {dur > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="start">
-              <NumberInput value={Math.round(edit.trimStart)} min={0} max={end - 50} step={10} suffix="ms" onChange={(v) => set({ trimStart: Math.max(0, Math.min(v, end - 50)) })} />
-            </Field>
-            <Field label="end">
-              <NumberInput value={Math.round(end)} min={edit.trimStart + 50} max={dur} step={10} suffix="ms" onChange={(v) => set({ trimEnd: Math.min(dur, Math.max(v, edit.trimStart + 50)) })} />
-            </Field>
-          </div>
+          <TrimControl start={edit.trimStart} end={end} duration={dur} speed={edit.speed} minGap={50} onChange={(trimStart, trimEnd) => set({ trimStart, trimEnd: trimEnd >= dur ? 0 : trimEnd })} />
           <Slider label="speed" value={edit.speed} min={0.25} max={4} step={0.05} onChange={(speed) => set({ speed })} format={(v) => `${v.toFixed(2)}×`} />
           <div className="grid grid-cols-2 items-end gap-2">
             <Field label="fps">
-              <Segmented size="xs" value={edit.fps} onChange={(fps) => set({ fps })} options={[10, 12, 15, 20, 24, 30].map((f) => ({ value: f, label: String(f) }))} />
+              <Segmented size="xs" value={edit.fps} onChange={(fps) => set({ fps })} options={FPS_CHOICES.filter((f) => f >= 10).map((f) => ({ value: f, label: String(f) }))} />
             </Field>
             <div className="space-y-1">
               <Toggle label="reverse" checked={edit.reverse} onChange={(reverse) => set({ reverse })} />
               {showLoop && <Toggle label="ping-pong" checked={!!edit.pingpong} onChange={(pingpong) => set({ pingpong })} />}
             </div>
           </div>
+          <FrameGen srcFps={src.fps} outFps={edit.fps} speed={edit.speed} value={edit.interp ?? "off"} onChange={(interp) => set({ interp })} />
           <p className="text-[11px] text-subtle">
             output: {fmtMs(editDuration(src, edit))} · {Math.round((editDuration(src, edit) / 1000) * edit.fps)} frames
           </p>

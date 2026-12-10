@@ -20,6 +20,18 @@ export interface UploadJob {
   open?: boolean;
 }
 
+/**
+ * Reported by several sites: since 2 December 2026 Steam decides the item type on its server, so a file
+ * sent from its upload page is saved as Artwork whatever the hidden fields say. Workshop and screenshot
+ * uploads through the page therefore land as Artwork until there's another way in.
+ */
+export const STEAM_TYPE_LOCK = {
+  since: "2 December 2026",
+  modes: ["workshop", "screenshot"] as UploadMode[],
+  message: (n: number) =>
+    `Heads up: since 2 December 2026 Steam saves everything sent from its upload page as Artwork, so ${n === 1 ? "this Workshop/screenshot file" : `these ${n} Workshop/screenshot files`} will land as Artwork and won't show in a Workshop or Screenshot showcase. Artwork, Featured Artwork and long artwork still work.`,
+};
+
 const SRC = "spe-app";
 let version: string | null = null;
 const listeners = new Set<(v: string | null) => void>();
@@ -83,6 +95,37 @@ export function queueUpload(job: UploadJob, onProgress?: (done: number, total: n
     }
     window.addEventListener("message", listener);
     window.postMessage({ source: SRC, type: "uploader:queue", id, job }, window.location.origin);
+  });
+}
+
+/** 1.1.0+ can read public Steam pages for profile import and the Points Shop (no proxy needed). */
+export function extensionCanFetch(v: string | null): boolean {
+  if (!v) return false;
+  const [a, b] = v.split(".").map(Number);
+  return a > 1 || (a === 1 && b >= 1);
+}
+
+/**
+ * Asks the extension to GET a public Steam page (profile pages and the Points Shop API only; it
+ * refuses anything else and never sends your Steam cookies).
+ */
+export function extensionFetch(url: string, timeoutMs = 20_000): Promise<{ ok: boolean; status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const id = Math.random().toString(36).slice(2);
+    const t = setTimeout(() => finish(new Error("the SPE extension didn't answer; reload this page and try again")), timeoutMs);
+    const listener = (e: MessageEvent) => {
+      if (e.source !== window || e.data?.source !== "spe-uploader" || e.data.id !== id || e.data.type !== "uploader:net-result") return;
+      if (e.data.error) finish(new Error(e.data.error));
+      else finish(null, { ok: !!e.data.ok, status: Number(e.data.status) || 0, text: String(e.data.text ?? "") });
+    };
+    function finish(err: Error | null, res?: { ok: boolean; status: number; text: string }) {
+      clearTimeout(t);
+      window.removeEventListener("message", listener);
+      if (err) reject(err);
+      else resolve(res!);
+    }
+    window.addEventListener("message", listener);
+    window.postMessage({ source: SRC, type: "uploader:net", id, url }, window.location.origin);
   });
 }
 

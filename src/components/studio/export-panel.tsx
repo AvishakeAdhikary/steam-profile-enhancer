@@ -83,6 +83,8 @@ export function ExportPanel({ store, layout, target, project, extraZip }: { stor
   const [colors, setColors] = useState(128);
   const [lossy, setLossy] = useState(0.3);
   const [busy, setBusy] = useState<AbortController | null>(null);
+  // a file still decoding would be missing from the export: wait for it
+  const decoding = useJobs((s) => s.jobs.some((j) => j.label.startsWith("import ")));
   const [stage, setStage] = useState<{ s: string; p: number } | null>(null);
   const [res, setRes] = useState<ExportResult | null>(null);
   const [view, setView] = useState<"live" | "exported">("live");
@@ -173,8 +175,8 @@ export function ExportPanel({ store, layout, target, project, extraZip }: { stor
           </>
         )}
         <div className="flex gap-2">
-          <Button variant="primary" className="flex-1" onClick={go} disabled={!!busy}>
-            {busy ? "exporting…" : `export ${layout.slices.length} file${layout.slices.length > 1 ? "s" : ""}`}
+          <Button variant="primary" className="flex-1" onClick={go} disabled={!!busy || decoding}>
+            {busy ? "exporting…" : decoding ? "loading media…" : `export ${layout.slices.length} file${layout.slices.length > 1 ? "s" : ""}`}
           </Button>
           {busy && (
             <Button variant="danger" onClick={() => busy.abort()}>

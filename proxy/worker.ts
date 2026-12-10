@@ -19,7 +19,7 @@ interface Env {
   MEDIA_HOSTS?: string;
 }
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const MAX_MEDIA = 200 * 1024 * 1024;
 
 const STEAM_HOSTS = ["steamcommunity.com", "steamstatic.com", "steampowered.com", "steamusercontent.com", "steamcdn-a.akamaihd.net", "steamuserimages-a.akamaihd.net"];
@@ -57,6 +57,7 @@ function hostAllowed(u: URL, env: Env): boolean {
   return [...STEAM_HOSTS, ...extra].some((s) => h === s || h.endsWith(`.${s}`));
 }
 
+/* profile page parsing: keep in step with src/lib/steam/profile-parse.ts (tests/unit/proxy.test.ts checks they agree) */
 const decode = (s: string) =>
   s
     .replace(/&amp;/g, "&")
@@ -80,47 +81,65 @@ function htmlToText(h: string): string {
 
 const pick = (re: RegExp, s: string) => re.exec(s)?.[1] ?? null;
 
-async function profile(req: Request, env: Env, target: string): Promise<Response> {
-  let u: URL;
-  try {
-    u = new URL(target.includes("://") ? target : `https://steamcommunity.com/id/${target}`);
-  } catch {
-    return json({ error: "bad url" }, req, env, 400);
-  }
-  if (u.hostname !== "steamcommunity.com" || !/^\/(id|profiles)\/[^/]+/.test(u.pathname)) return json({ error: "expected a steamcommunity.com/id/… or /profiles/… link" }, req, env, 400);
-  const base = `https://steamcommunity.com${/^\/(id|profiles)\/[^/]+/.exec(u.pathname)![0]}`;
-  const r = await fetch(`${base}/?l=english`, { headers: { "User-Agent": "Mozilla/5.0 (SPE proxy)", "Accept-Language": "en" }, cf: { cacheTtl: 300 } } as RequestInit);
-  if (!r.ok) return json({ error: `steam HTTP ${r.status}` }, req, env, 502);
-  const html = await r.text();
-  if (/profile_private_info/.test(html) && !/actual_persona_name/.test(html)) return json({ error: "profile is private" }, req, env, 404);
-  if (/error_ctn/.test(html) && !/actual_persona_name/.test(html)) return json({ error: "profile not found" }, req, env, 404);
+export function parseProfileHtml(html: string, fallbackUrl = "") {
+  if (!/actual_persona_name|profile_header_summary|playerAvatarAutoSizeInner/.test(html)) throw new Error("This isn't a Steam profile page. Open your profile on steamcommunity.com and save that page.");
+  if (/profile_private_info/.test(html) && !/friendPlayerLevelNum/.test(html)) throw new Error("That profile is private. Set Edit Profile → Privacy Settings → My profile to Public, then try again.");
+  if (/error_ctn/.test(html) && !/actual_persona_name/.test(html)) throw new Error("Steam says that profile doesn't exist.");
 
-  const avatarBlock = pick(/class="playerAvatarAutoSizeInner">([\s\S]*?)<\/div>\s*<\/div>/, html) ?? "";
-  const frame = pick(/class="profile_avatar_frame">\s*<img src="([^"]+)"/, avatarBlock);
-  const avatars = [...avatarBlock.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]).filter((s) => s !== frame);
+  // avatar area: optional frame (<div class="profile_avatar_frame"><picture>…) then the avatar <picture>
+  const avStart = html.indexOf('class="playerAvatarAutoSizeInner"');
+  const avEnd = avStart < 0 ? -1 : html.indexOf("profile_header_centered_col", avStart);
+  const avatarBlock = avStart < 0 ? "" : html.slice(avStart, avEnd > avStart ? avEnd : avStart + 4000);
+  const frameBlock = pick(/class="profile_avatar_frame">([\s\S]*?)<\/div>/, avatarBlock) ?? "";
+  const lastUrl = (block: string) => {
+    // the <img> is last and carries the full (animated) version; reduced-motion <source>s come first
+    const urls = [...block.matchAll(/(?:src|srcset)="([^"\s]+)/g)].map((m) => decode(m[1]));
+    return urls.at(-1) ?? null;
+  };
+  const frame = frameBlock ? lastUrl(frameBlock) : null;
+  const avatar = lastUrl(frameBlock ? avatarBlock.replace(frameBlock, "") : avatarBlock);
+  const count = (label: string) => Number(pick(new RegExp(`count_link_label">${label}</span>(?:&nbsp;|\\s)*<span class="profile_count_link_total">\\s*([\\d,]+)`), html)?.replace(/,/g, "") ?? 0);
   const animBg = pick(/class="profile_animated_background">[\s\S]*?<source src="([^"]+\.webm)"/, html);
   const animBgMp4 = pick(/class="profile_animated_background">[\s\S]*?<source src="([^"]+\.mp4)"/, html);
   const staticBg = pick(/has_profile_background[^"]*"\s+style="background-image:\s*url\(\s*'([^']+)'\s*\)/, html);
-  const miniBg = pick(/class="profile_animated_background">\s*<video[^>]+poster="([^"]+)"/, html);
+  const poster = pick(/class="profile_animated_background">\s*<video[^>]+poster="([^"]+)"/, html);
   const summaryHtml = pick(/class="profile_summary">([\s\S]*?)<\/div>/, html);
+  const canonical = pick(/<link rel="canonical" href="([^"]+)"/, html) ?? pick(/"url":"(https:\\\/\\\/steamcommunity\.com\\\/(?:id|profiles)\\\/[^"]+)"/, html)?.replace(/\\\//g, "/") ?? fallbackUrl;
 
-  return json(
-    {
-      url: base,
-      steamid: pick(/"steamid":"(\d+)"/, html),
-      name: decode(pick(/class="actual_persona_name">([^<]*)</, html) ?? ""),
-      realName: decode(pick(/class="header_real_name ellipsis">\s*<bdi>([^<]*)<\/bdi>/, html) ?? ""),
-      level: Number(pick(/class="friendPlayerLevelNum">(\d+)</, html) ?? 0),
-      avatar: avatars.at(-1) ?? null,
-      frame,
-      background: animBg ? { kind: "video", url: animBg, mp4: animBgMp4, poster: miniBg } : staticBg ? { kind: "image", url: staticBg } : null,
-      summary: summaryHtml ? htmlToText(summaryHtml) : "",
-      badgeCount: Number(pick(/Badges<\/span>\s*<span class="profile_count_link_total">\s*([\d,]+)/, html)?.replace(/,/g, "") ?? 0),
-      gameCount: Number(pick(/Games<\/span>\s*<span class="profile_count_link_total">\s*([\d,]+)/, html)?.replace(/,/g, "") ?? 0),
-    },
-    req,
-    env,
-  );
+  // a page saved as "Webpage, Complete" points images at local files; only web links are usable
+  const web = (u: string | null) => (u && /^https?:\/\//i.test(u) ? u : null);
+  const bg = animBg && web(animBg) ? { kind: "video" as const, url: animBg, mp4: web(animBgMp4), poster: web(poster) } : web(staticBg) ? { kind: "image" as const, url: staticBg! } : null;
+  return {
+    url: canonical.replace(/\/+$/, ""),
+    steamid: pick(/"steamid":"(\d+)"/, html),
+    name: decode(pick(/class="actual_persona_name">([^<]*)</, html) ?? ""),
+    realName: decode(pick(/class="header_real_name ellipsis">\s*<bdi>([^<]*)<\/bdi>/, html) ?? ""),
+    level: Number(pick(/class="friendPlayerLevelNum">(\d+)</, html) ?? 0),
+    avatar: web(avatar),
+    frame: web(frame),
+    background: bg,
+    summary: summaryHtml ? htmlToText(summaryHtml) : "",
+    badgeCount: count("Badges"),
+    gameCount: count("Games"),
+  };
+}
+
+async function profile(req: Request, env: Env, target: string): Promise<Response> {
+  let u: URL;
+  try {
+    u = new URL(/^\d{17}$/.test(target) ? `https://steamcommunity.com/profiles/${target}` : target.includes("://") ? target : target.includes("/") ? `https://${target}` : `https://steamcommunity.com/id/${target}`);
+  } catch {
+    return json({ error: "bad url" }, req, env, 400);
+  }
+  if (!/(^|\.)steamcommunity\.com$/.test(u.hostname) || !/^\/(id|profiles)\/[^/]+/.test(u.pathname)) return json({ error: "expected a steamcommunity.com/id/… or /profiles/… link" }, req, env, 400);
+  const base = `https://steamcommunity.com${/^\/(id|profiles)\/[^/]+/.exec(u.pathname)![0]}`;
+  const r = await fetch(`${base}/?l=english`, { headers: { "User-Agent": "Mozilla/5.0 (SPE proxy)", "Accept-Language": "en" }, cf: { cacheTtl: 300 } } as RequestInit);
+  if (!r.ok) return json({ error: `steam HTTP ${r.status}` }, req, env, 502);
+  try {
+    return json(parseProfileHtml(await r.text(), base), req, env);
+  } catch (e) {
+    return json({ error: (e as Error).message }, req, env, 404);
+  }
 }
 
 interface RewardDef {
@@ -145,7 +164,7 @@ async function pointsShop(req: Request, env: Env, q: URLSearchParams): Promise<R
   if (!r.ok) return json({ error: `steam HTTP ${r.status}` }, req, env, 502);
   const data = (await r.json()) as { response?: { definitions?: RewardDef[]; next_cursor?: string; total_count?: number } };
   const type = q.get("type") ?? "all";
-  const img = (appid: number, f?: string) => (f ? `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/${appid}/${f}` : null);
+  const img = (appid: number, f?: string) => (f ? `https://shared.fastly.steamstatic.com/community_assets/images/items/${appid}/${f}` : null);
   const items = (data.response?.definitions ?? [])
     .map((d) => {
       const c = d.community_item_data ?? {};

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { ZipShowcase } from "@/engine/zip";
-import { itemsFromShowcases, queueUpload, UPLOADER_PAGE, useUploader } from "@/lib/extension";
+import { itemsFromShowcases, queueUpload, STEAM_TYPE_LOCK, UPLOADER_PAGE, useUploader } from "@/lib/extension";
 import { Button } from "@/components/ui";
 import { toast } from "@/store/toasts";
 
@@ -23,6 +23,8 @@ export function UploaderButton({ project, shows, size = "sm" }: { project: strin
       if (!items.length) return toast.warn("nothing here can be uploaded through the artwork page");
       const n = await queueUpload({ label: project, items }, (d, t) => setBusy(`${d}/${t}`));
       toast.success(`${n} file${n === 1 ? "" : "s"} queued. Steam's upload page is opening in a new tab.`);
+      const locked = items.filter((i) => STEAM_TYPE_LOCK.modes.includes(i.mode)).length;
+      if (locked) toast.warn(STEAM_TYPE_LOCK.message(locked));
     } catch (e) {
       toast.error(`uploader: ${(e as Error).message}`);
     } finally {

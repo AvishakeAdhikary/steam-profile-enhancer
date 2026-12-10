@@ -94,6 +94,10 @@ export function GuideTool() {
             )}
             {t === "workshop" && (
               <>
+                <p role="note" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-[12px] text-warning">
+                  Since 2 December 2026 Steam reportedly decides the item type on its own server, so uploads from its upload page are saved as Artwork whatever the console snippet below sets. Until there&apos;s a working route, these
+                  steps (and the SPE extension) make Artwork, not Workshop items. The Artwork and Featured Artwork showcases are not affected.
+                </p>
                 <Steps
                   items={[
                     <>Open the workshop upload page for any game that accepts uploads from the browser. Many guides use the generic “Steam Workshop” upload page.</>,
@@ -144,7 +148,7 @@ export function GuideTool() {
                   ["GIF shows frozen / as a still", <>The file was not hex-fixed (it must end in byte 21). Use <Link className="underline" href="/hexfix/">Hex Fix</Link>. All exports here are fixed by default.</>],
                   ["“No valid items” in the workshop picker", "Accept the Workshop legal agreement, make the items public or friends-only, and wait a few minutes."],
                   ["Pieces don’t line up", "Turn on gap-aware slicing (default) so the picture skips Steam’s gaps. Make sure items are picked in file order."],
-                  ["Uploads end up as Artwork", "Some users report that recent Steam changes send console-tweaked uploads to Artwork instead of Workshop or Screenshots (unverified). If that happens, use an Artwork or Featured layout, which needs no tricks."],
+                  ["Uploads end up as Artwork", "Since 2 December 2026 Steam saves everything sent from its upload page as Artwork: the console values for Workshop (app 480) and Screenshot are ignored. Use an Artwork or Featured Artwork layout for now; both still upload normally."],
                   ["Transparent profile", "Transparent GIFs/PNGs show the profile background through them. Turn on “transparent bg” in Look & Colour and avoid JPG."],
                 ].map(([q, a]) => (
                   <div key={String(q)}>

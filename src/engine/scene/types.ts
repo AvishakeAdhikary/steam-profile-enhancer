@@ -1,3 +1,4 @@
+import type { InterpMode } from "./interp";
 /** Scene model shared by every visual tool. All coordinates are canvas (output) pixels. */
 
 export interface Adjust {
@@ -68,6 +69,8 @@ export interface MediaLayer extends LayerBase {
   reverse: boolean;
   /** play forward then backward (doubles the loop length) */
   pingpong?: boolean;
+  /** make in-between frames when the output fps is above the source's (export only) */
+  interp?: InterpMode;
   adjust: Adjust;
   chroma: ChromaKey;
   /** optional normalized crop of the source (0..1) */

@@ -12,7 +12,11 @@ SPE works fully without this. The proxy only adds features that need a server, b
 
 `/media` only fetches `https://` URLs on Steam hosts (plus any you add in `MEDIA_HOSTS`), up to 200 MB. `/steam-api` only allows a fixed list of read-only Steam Web API methods, and your key never leaves the Worker.
 
-## Deploy
+## Deploy without a command line
+
+Open SPE's **Connect to Steam** page (`/connect/`, option C). It walks through making a free Cloudflare account, creating a Worker, and pasting `spe-proxy.js` (this Worker compiled to plain JavaScript by `scripts/pack-proxy.mjs`, with CORS defaulting to the SPE site) into the dashboard editor.
+
+## Deploy with wrangler
 
 ```sh
 cd proxy

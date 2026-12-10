@@ -205,9 +205,15 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   },
   uploader: {
     title: "Steam Showcase Uploader Extension (Chrome, Firefox)",
-    meta: "A free browser extension that uploads every exported showcase file to Steam in the right order with the right settings. Chrome, Edge, Firefox.",
-    about: "Send your export to the extension and it fills Steam's upload form for each file in turn, sets the hidden options for workshop, long artwork and screenshot uploads, and moves on once Steam confirms. You still tick Steam's agreement yourself.",
-    related: ["kit", "workshop", "guide", "artwork"],
+    meta: "A free browser extension that uploads your showcase files to Steam in the right order. Drop a kit zip to queue it. Chrome, Edge, Firefox.",
+    about: "Send an export to the extension, or drop a kit zip or loose GIFs on this page, and it fills Steam's upload form for each file in turn and moves on once Steam confirms. You still tick Steam's agreement yourself. It also lets SPE read public profiles and the Points Shop, so profile import needs no proxy.",
+    related: ["kit", "connect", "guide", "artwork"],
+  },
+  connect: {
+    title: "Import Your Steam Profile: Connect SPE to Steam",
+    meta: "Three ways to let Steam Profile Enhancer read your public Steam profile and the Points Shop: the free extension, pasting your page, or your own free Cloudflare proxy.",
+    about: "Steam doesn't let other websites read its pages, so profile import and the Backgrounds browser need a helper. The easiest is the SPE extension. With no install, you can paste your profile page's source. For full control, you can run your own free Cloudflare Worker with the step-by-step guide on this page, no command line needed.",
+    related: ["preview", "backgrounds", "uploader", "settings"],
   },
   settings: {
     title: "Settings",

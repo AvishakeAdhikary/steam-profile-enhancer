@@ -1,9 +1,13 @@
 "use client";
 import { useStore } from "zustand";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { ShowcaseLayout } from "@/lib/steam/layout";
 import { cn, fmtMs } from "@/lib/cn";
 import { Button, ColorInput, Field, NumberInput, Panel, Segmented, Select, Slider, TextArea, TextInput, Toggle } from "@/components/ui";
+import { TrimControl } from "@/components/ui/range";
+import { INTERP_LABEL, needsInterp, type InterpMode } from "@/engine/scene/interp";
+
+export const FPS_CHOICES = [8, 10, 12, 15, 20, 24, 25, 30, 40, 50, 60];
 import { LOOKS } from "@/engine/scene/looks";
 import { TEXT_STYLES, FONT_CHOICES } from "@/engine/scene/text";
 import { PARTICLE_PRESETS } from "@/engine/scene/particles";
@@ -127,7 +131,7 @@ export function InspectorPanel({ store, layout }: { store: StudioStore; layout: 
   return (
     <Panel n="I" title={`inspector · ${sel.type}`} right={<span className="max-w-[10rem] truncate text-[10px] text-subtle">{sel.name}</span>}>
       <div className="space-y-4">
-        {sel.type === "media" && <MediaInspector l={sel} up={up} layout={layout} W={scene.width} H={scene.height} />}
+        {sel.type === "media" && <MediaInspector l={sel} up={up} layout={layout} W={scene.width} H={scene.height} fps={scene.fps} />}
         {sel.type === "text" && <TextInspector l={sel} up={up} />}
         {sel.type === "particles" && <ParticleInspector l={sel} up={up} />}
         {sel.type === "shape" && <ShapeInspector l={sel} up={up} />}
@@ -254,7 +258,7 @@ export function AdjustSliders({ a, onChange }: { a: Adjust; onChange: (a: Adjust
   );
 }
 
-function MediaInspector({ l, up, layout, W, H }: { l: MediaLayer; up: (p: Partial<MediaLayer>) => void; layout: ShowcaseLayout | null; W: number; H: number }) {
+function MediaInspector({ l, up, layout, W, H, fps }: { l: MediaLayer; up: (p: Partial<MediaLayer>) => void; layout: ShowcaseLayout | null; W: number; H: number; fps: number }) {
   const src = MEDIA.get(l.sourceId);
   const [maskOpen, setMaskOpen] = useState(false);
   if (!src) return <p className="text-xs text-destructive">source missing — re-import the file</p>;
@@ -294,6 +298,7 @@ function MediaInspector({ l, up, layout, W, H }: { l: MediaLayer; up: (p: Partia
               <Toggle label="reverse" checked={l.reverse} onChange={(reverse) => up({ reverse })} />
             </div>
           </div>
+          <FrameGen srcFps={src.fps} outFps={fps} speed={l.speed} value={l.interp ?? "off"} onChange={(interp) => up({ interp })} />
         </Section>
       )}
       <Section title="colour" defaultOpen={false}>
@@ -343,27 +348,35 @@ function MediaInspector({ l, up, layout, W, H }: { l: MediaLayer; up: (p: Partia
   );
 }
 
-function TrimBar({ l, dur, up }: { l: MediaLayer; dur: number; up: (p: Partial<MediaLayer>) => void }) {
-  const end = l.trimEnd || dur;
+/** Choice of how to fill in frames the source doesn't have (export only; the live preview plays the source as is). */
+export function FrameGen({ srcFps, outFps, speed, value, onChange }: { srcFps: number; outFps: number; speed: number; value: InterpMode; onChange: (v: InterpMode) => void }) {
+  const eff = srcFps * speed;
+  const needed = needsInterp(srcFps, outFps, speed);
   return (
-    <div className="space-y-2">
-      <div className="relative h-6 rounded bg-muted">
-        <div className="absolute inset-y-0 rounded bg-signal-faint ring-1 ring-signal" style={{ left: `${(l.trimStart / dur) * 100}%`, right: `${100 - (end / dur) * 100}%` }} />
-        <input aria-label="trim start" type="range" min={0} max={dur} step={10} value={l.trimStart} onChange={(e) => up({ trimStart: Math.min(+e.target.value, end - 100) })} className="pointer-events-auto absolute inset-0 w-full opacity-60" />
+    <div className={cn("space-y-1.5 rounded-md border p-2", needed ? "border-signal/50 bg-signal-faint" : "border-border")}>
+      <div className="flex items-center justify-between font-hud text-[10px] uppercase tracking-wider text-subtle">
+        <span>frame generation</span>
+        <span className="normal-case tabular-nums">
+          source ~{Math.round(eff * 10) / 10} fps{speed !== 1 ? ` at ${speed.toFixed(2)}×` : ""} → output {outFps} fps
+        </span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="start">
-          <NumberInput value={Math.round(l.trimStart)} min={0} max={end - 100} step={10} suffix="ms" onChange={(v) => up({ trimStart: Math.max(0, Math.min(v, end - 100)) })} />
-        </Field>
-        <Field label="end">
-          <NumberInput value={Math.round(end)} min={l.trimStart + 100} max={dur} step={10} suffix="ms" onChange={(v) => up({ trimEnd: Math.min(dur, Math.max(v, l.trimStart + 100)) })} />
-        </Field>
-      </div>
+      <Segmented size="xs" value={value} onChange={onChange} options={(["off", "blend", "motion"] as InterpMode[]).map((m) => ({ value: m, label: INTERP_LABEL[m] }))} />
       <p className="text-[11px] text-subtle">
-        clip: {fmtMs((end - l.trimStart) / l.speed)} of {fmtMs(dur)}
+        {!needed
+          ? "The source already has a frame for every output frame, so nothing is generated."
+          : value === "off"
+            ? `Each source frame is shown about ${Math.max(2, Math.round(outFps / Math.max(0.1, eff)))}× in a row. Pick blend or motion to make the in-between frames instead.`
+            : value === "blend"
+              ? "In-between frames cross-fade their neighbours. Smooth for slow scenes; fast motion leaves a ghost. Applied on export."
+              : "In-between frames follow the motion between neighbours (like TV motion smoothing). Best for pans and moving characters; slower to export. Applied on export."}
       </p>
     </div>
   );
+}
+
+function TrimBar({ l, dur, up }: { l: MediaLayer; dur: number; up: (p: Partial<MediaLayer>) => void }) {
+  const change = useCallback((trimStart: number, trimEnd: number) => up({ trimStart, trimEnd: trimEnd >= dur ? 0 : trimEnd }), [up, dur]);
+  return <TrimControl start={l.trimStart} end={l.trimEnd || dur} duration={dur} speed={l.speed} onChange={change} />;
 }
 
 function TextInspector({ l, up }: { l: TextLayer; up: (p: Partial<TextLayer>) => void }) {
@@ -582,8 +595,9 @@ export function TimelineBar({ store, autoDuration }: { store: StudioStore; autoD
       </div>
       <div className="flex items-center gap-2">
         <span className="font-hud text-[10px] uppercase text-subtle">fps</span>
-        <Segmented value={scene.fps} onChange={(fps) => st.setScene((s) => ({ ...s, fps }))} size="xs" options={[8, 10, 12, 15, 20, 24, 30].map((f) => ({ value: f, label: String(f) }))} />
+        <Segmented value={scene.fps} onChange={(fps) => st.setScene((s) => ({ ...s, fps }))} size="xs" options={FPS_CHOICES.map((f) => ({ value: f, label: String(f) }))} />
       </div>
+      {scene.fps > 50 && <span className="basis-full text-[11px] text-warning">GIFs can’t play faster than 50 fps (they count time in 1/100 s and browsers slow 1/100 s frames down), so GIFs are exported at 50 fps. MP4, WebM and APNG from Convert keep {scene.fps}.</span>}
       <span className="font-hud text-[10px] text-subtle">{frames} frames</span>
     </div>
   );

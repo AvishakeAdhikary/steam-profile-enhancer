@@ -21,8 +21,15 @@ export function Terminal({ onClose }: { onClose: () => void }) {
   const caps = useCaps((s) => s.caps);
   const box = useRef<HTMLDivElement>(null);
   const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => inp.current?.focus(), []);
-  useEffect(() => box.current?.scrollTo(0, box.current.scrollHeight), [lines]);
+  // block bodies on purpose: newer browsers return a Promise from scrollTo/focus, and React
+  // treats whatever an effect returns as its cleanup function
+  useEffect(() => {
+    inp.current?.focus();
+  }, []);
+  useEffect(() => {
+    const b = box.current;
+    if (b) b.scrollTop = b.scrollHeight;
+  }, [lines]);
 
   const out = (t: string, k: Line["k"] = "out") => setLines((l) => [...l, { k, t }]);
   const run = (raw: string) => {

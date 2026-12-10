@@ -94,7 +94,7 @@ export function Dropzone({
       take([new File([blob], name, { type: blob.type })]);
       setUrl("");
     } catch (e) {
-      toast.error(`Could not fetch URL${proxy ? "" : " (set a proxy in Settings for cross-site URLs)"}: ${(e as Error).message}`);
+      toast.error(`Could not fetch URL${proxy ? "" : " (that site blocks other websites; download the file and drop it here instead)"}: ${(e as Error).message}`);
     }
   };
 

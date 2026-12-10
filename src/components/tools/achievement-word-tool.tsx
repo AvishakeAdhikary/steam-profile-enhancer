@@ -119,11 +119,11 @@ export function AchievementWordTool() {
         <PageHeader n="04.7" title="Achievement Word" prompt="spell a word with achievement icons" />
         <Panel n="!" title="proxy + Steam API key needed">
           <p className="text-sm text-muted-foreground">
-            This tool reads your games and achievements through the Steam Web API, which needs a key that must stay on a server. Deploy the optional proxy with <code>STEAM_API_KEY</code> set (see <code>proxy/README.md</code>), then add its URL in{" "}
-            <Link href="/settings/" className="text-signal-soft underline">
-              settings
+            This tool reads your games and achievements through the Steam Web API, which needs a key that must stay on a server. Set up your own free Cloudflare proxy (about 5 minutes, no command line) and add a Steam API key to it: follow option C on{" "}
+            <Link href="/connect/" className="text-signal-soft underline">
+              connect to Steam
             </Link>
-            .
+            , including its &ldquo;achievement word planner&rdquo; step.
           </p>
         </Panel>
       </div>

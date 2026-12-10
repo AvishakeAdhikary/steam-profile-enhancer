@@ -2,6 +2,7 @@
  * Source → output conversions shared by Convert / Optimizer / Loop / Upscale / Avatar.
  * Every path renders through the scene engine, so trim/crop/rotate/speed/looks apply everywhere.
  */
+import type { InterpMode } from "./scene/interp";
 import UPNG from "upng-js";
 import { strToU8, zip, type Zippable } from "fflate";
 import type { FrameSource } from "./decode";
@@ -10,7 +11,7 @@ import { SceneRenderer } from "./scene/render";
 import { getFx } from "./gl/fx";
 import { getCapabilities } from "./capabilities";
 import { singleLayout } from "@/lib/steam/layout";
-import { exportShowcase, frameDelays, type QualityGoal } from "./export";
+import { exportShowcase, type QualityGoal } from "./export";
 import { encodeCanvasVideo } from "./encode/video";
 import { ffmpegRun } from "./ffmpeg";
 import type { Dither } from "./encode/gif.worker";
@@ -34,6 +35,8 @@ export interface SourceEdit {
   background: string | null;
   /** ping-pong: play forward then backward */
   pingpong?: boolean;
+  /** make in-between frames when fps is above the source's */
+  interp?: InterpMode;
 }
 
 export function defaultEdit(src: FrameSource): SourceEdit {
@@ -88,6 +91,7 @@ export function sceneForEdit(src: FrameSource, e: SourceEdit): Scene {
   l.speed = e.speed;
   l.reverse = e.reverse;
   l.pingpong = !!e.pingpong;
+  l.interp = e.interp ?? "off";
   sc.layers = [l];
   return sc;
 }
@@ -111,14 +115,13 @@ export async function forEachFrame(scene: Scene, rc: RenderCtx, each: (c: Offscr
   const r = new SceneRenderer();
   const animated = scene.layers.some((l) => l.type === "media" && (rc.sources.get(l.sourceId)?.durationMs ?? 0) > 0);
   const n = animated ? Math.max(1, Math.round((scene.durationMs / 1000) * scene.fps)) : 1;
-  const delays = frameDelays(n, scene.durationMs);
-  let t = 0;
+  // whole-millisecond delays that add up to the exact length (APNG/WebP can do 60 fps; GIF never comes here)
+  const delays = Array.from({ length: n }, (_, i) => Math.round(((i + 1) * scene.durationMs) / n) - Math.round((i * scene.durationMs) / n));
   for (let i = 0; i < n; i++) {
     if (rc.signal?.aborted) throw new DOMException("cancelled", "AbortError");
-    const tt = t;
+    const tt = (i * scene.durationMs) / n;
     const c = await r.render(scene, tt, { sources: rc.sources, fx, exact: true }, i);
     await each(c, i, n, delays[i]);
-    t += delays[i];
     rc.onProgress?.("rendering", (i + 1) / n);
   }
 }

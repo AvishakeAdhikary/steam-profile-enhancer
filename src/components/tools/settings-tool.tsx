@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/store/settings";
 import { useCaps } from "@/store/caps";
@@ -101,7 +102,11 @@ export function SettingsTool() {
               {proxyState && <span className="text-[11px] text-subtle">{proxyState}</span>}
             </div>
             <p className="text-[11px] leading-relaxed text-subtle">
-              The proxy is your own free Cloudflare Worker (source in <code>proxy/</code> of the repo). It enables importing a public profile, browsing Points Shop backgrounds, fetching media by URL and the achievement-word tool. Without it, everything else still works.
+              The proxy is your own free Cloudflare Worker. It enables profile import, Points Shop backgrounds, media by URL and the achievement word planner; the SPE extension covers all of these except the planner with no setup. Step-by-step setup (no command line):{" "}
+              <Link href="/connect/" className="text-signal-soft underline">
+                connect to Steam
+              </Link>
+              .
             </p>
           </div>
         </Panel>

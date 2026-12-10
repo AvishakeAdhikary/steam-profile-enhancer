@@ -134,6 +134,8 @@
     el.append(h("div", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${(doneCount / job.items.length) * 100}%` })));
     if (url) el.append(h("img", { src: url, alt: `preview of ${item.name}` }));
     el.append(h("p", { class: "ok" }, done.join(" · ")));
+    const mode = SPE.MODES[item.mode];
+    if (mode && mode.locked) el.append(h("p", { class: "warn" }, SPE.LOCK_NOTE));
     const agree = agreement();
     const tick = h("li", {}, "Read and tick Steam's agreement below");
     el.append(h("ol", {}, tick, h("li", {}, state.auto ? "Steam's Save is pressed for you once it's ticked" : "Press Save on the Steam form"), h("li", {}, "The next file loads when Steam shows the uploaded item")));

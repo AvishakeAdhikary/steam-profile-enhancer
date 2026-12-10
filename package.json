@@ -10,10 +10,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "postinstall": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/build-gallery.mjs",
-    "prebuild": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/build-gallery.mjs",
+    "postinstall": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/pack-proxy.mjs && node scripts/build-gallery.mjs",
+    "prebuild": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/pack-proxy.mjs && node scripts/build-gallery.mjs",
     "typecheck": "tsc --noEmit",
     "pack:extension": "node scripts/pack-extension.mjs",
+    "pack:proxy": "node scripts/pack-proxy.mjs",
     "gallery:check": "node scripts/build-gallery.mjs --check",
     "assets": "node scripts/make-assets.mjs"
   },

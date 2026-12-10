@@ -7,7 +7,10 @@ import { paintProfile, THEMES, SHOWCASE_IMAGE_SLOTS, type Hit, type ProfileView 
 import { exactAssets, getSource, useLiveAssets, useProfileSources } from "@/components/steam/profile-assets";
 import { Button, Field, NumberInput, PageHeader, Panel, Progress, Segmented, Select, Slider, TextArea, TextInput, Toggle } from "@/components/ui";
 import { putBlob } from "@/lib/idb";
-import { fetchProfile, proxyFile } from "@/lib/proxy";
+import { proxyFile } from "@/lib/proxy";
+import { CONNECT_PAGE, loadProfile, NotConnectedError, profileFromSavedPage } from "@/lib/steam-net";
+import { parseProfileHtml, type ImportedProfile } from "@/lib/steam/profile-parse";
+import { extensionCanFetch, UPLOADER_PAGE, useUploader } from "@/lib/extension";
 import { useSettings } from "@/store/settings";
 import { ACCEPT_ALL } from "@/engine/sniff";
 import { encodeCanvasVideo, type VideoFormat } from "@/engine/encode/video";
@@ -155,51 +158,118 @@ function MediaSlot({ label, value, onChange, small }: { label: string; value: st
 
 function SteamImport() {
   const proxy = useSettings((s) => s.proxyUrl);
+  const ext = useUploader();
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  if (!proxy)
-    return (
-      <p className="text-[11px] text-subtle">
-        Import a public profile by link: set up the optional proxy in{" "}
-        <Link href="/settings/" className="text-signal-soft underline">
-          settings
-        </Link>
-        .
-      </p>
-    );
-  const run = async () => {
-    setBusy("reading profile…");
+  const [manual, setManual] = useState(false);
+  const [source, setSource] = useState("");
+  const route = proxy ? "proxy" : extensionCanFetch(ext) ? "extension" : null;
+
+  const apply = async (d: ImportedProfile) => {
+    const set = useProfile.getState().set;
+    const patch: Partial<ProfileData> = { realName: d.realName, level: d.level, summary: d.summary || "No information given." };
+    if (d.name) patch.name = d.name;
+    if (d.badgeCount) patch.badgeCount = d.badgeCount;
+    if (d.gameCount) patch.gameCount = d.gameCount;
+    set(patch);
+    // Steam's image CDNs allow cross-site reads, so these load straight from Steam (or via the proxy when set)
+    const grab = async (u: string | null | undefined) => (u ? putBlob(await proxyFile(proxy, u)) : null);
+    setBusy("downloading avatar…");
+    const avatar = await grab(d.avatar).catch(() => null);
+    setBusy("downloading frame…");
+    const frame = await grab(d.frame).catch(() => null);
+    setBusy("downloading background…");
+    const background = await grab(d.background?.kind === "video" ? (d.background.mp4 ?? d.background.url) : d.background?.url).catch(() => null);
+    set({ avatar, frame, background, backgroundIsVideo: d.background?.kind === "video" });
+    const missing = [!d.avatar && "avatar", !d.background && "background"].filter(Boolean);
+    toast.success(`Imported ${d.name || "profile"}${missing.length ? ` (no ${missing.join(" or ")} in that page: save it as “HTML only” or paste the source instead)` : ""}`);
+  };
+  const guard = async (fn: () => Promise<void>) => {
     try {
-      const d = await fetchProfile(proxy, url.trim());
-      const set = useProfile.getState().set;
-      const patch: Partial<ProfileData> = { realName: d.realName, level: d.level, summary: d.summary || "No information given." };
-      if (d.name) patch.name = d.name;
-      if (d.badgeCount) patch.badgeCount = d.badgeCount;
-      if (d.gameCount) patch.gameCount = d.gameCount;
-      set(patch);
-      const grab = async (u: string | null | undefined) => (u ? putBlob(await proxyFile(proxy, u)) : null);
-      setBusy("downloading avatar…");
-      const avatar = await grab(d.avatar).catch(() => null);
-      setBusy("downloading frame…");
-      const frame = await grab(d.frame).catch(() => null);
-      setBusy("downloading background…");
-      const background = await grab(d.background?.kind === "video" ? (d.background.mp4 ?? d.background.url) : d.background?.url).catch(() => null);
-      set({ avatar, frame, background, backgroundIsVideo: d.background?.kind === "video" });
-      toast.success(`Imported ${d.name || "profile"}`);
+      await fn();
     } catch (e) {
+      if (e instanceof NotConnectedError) setManual(true);
       toast.error((e as Error).message);
     } finally {
       setBusy(null);
     }
   };
+  const run = () =>
+    guard(async () => {
+      setBusy(route === "extension" ? "reading profile through the SPE extension…" : "reading profile…");
+      const { profile } = await loadProfile(url, proxy);
+      await apply(profile);
+    });
+  const fromSource = (html: string) =>
+    guard(async () => {
+      setBusy("reading page…");
+      await apply(parseProfileHtml(html));
+      setSource("");
+    });
+  const fromFile = (f: File) =>
+    guard(async () => {
+      setBusy("reading saved page…");
+      await apply(await profileFromSavedPage(f));
+    });
+
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2 rounded-md border border-border p-2">
+      <div className="flex items-center justify-between font-hud text-[10px] uppercase tracking-wider text-subtle">
+        <span>import from Steam</span>
+        <span className={route ? "text-success" : "text-subtle"}>{route === "proxy" ? "● via your proxy" : route === "extension" ? "● via SPE extension" : "○ not connected"}</span>
+      </div>
       <div className="flex gap-2">
-        <TextInput className="flex-1" placeholder="steamcommunity.com/id/…" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && url && run()} />
+        <TextInput className="flex-1" placeholder="steamcommunity.com/id/… or name or SteamID64" aria-label="Steam profile link" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && url && run()} />
         <Button size="sm" disabled={!url || !!busy} onClick={run}>
           import
         </Button>
       </div>
+      {!route && (
+        <p className="text-[11px] text-subtle">
+          Importing by link needs the free{" "}
+          <Link href={UPLOADER_PAGE} className="text-signal-soft underline">
+            SPE extension
+          </Link>{" "}
+          (one-minute install). No install?{" "}
+          <button type="button" className="text-signal-soft underline" onClick={() => setManual((m) => !m)}>
+            paste your page instead
+          </button>
+          . All options:{" "}
+          <Link href={CONNECT_PAGE} className="text-signal-soft underline">
+            connect to Steam
+          </Link>
+          .
+        </p>
+      )}
+      {(manual || (!route && source)) && (
+        <div className="space-y-1.5 rounded border border-dashed border-border-strong p-2 text-[11px] text-muted-foreground">
+          <ol className="list-decimal space-y-0.5 pl-4">
+            <li>Open your Steam profile in this browser (it must be public).</li>
+            <li>
+              Press <kbd className="rounded border border-border px-1">Ctrl</kbd>+<kbd className="rounded border border-border px-1">U</kbd> (Mac: <kbd className="rounded border border-border px-1">⌥⌘U</kbd>) to view the page source.
+            </li>
+            <li>
+              Press <kbd className="rounded border border-border px-1">Ctrl</kbd>+<kbd className="rounded border border-border px-1">A</kbd>, then <kbd className="rounded border border-border px-1">Ctrl</kbd>+<kbd className="rounded border border-border px-1">C</kbd>, and paste it below.
+            </li>
+          </ol>
+          <TextArea rows={3} aria-label="profile page source" placeholder="paste the page source here (it starts with <!DOCTYPE html>)" value={source} onChange={(e) => setSource(e.target.value)} onPaste={(e) => {
+            const t = e.clipboardData.getData("text");
+            if (t.length > 200) {
+              e.preventDefault();
+              fromSource(t);
+            }
+          }} className="font-mono text-[10px]" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="xs" disabled={!source || !!busy} onClick={() => fromSource(source)}>
+              read pasted source
+            </Button>
+            <label className="cursor-pointer text-signal-soft underline">
+              or pick a saved page (.html)
+              <input type="file" hidden accept=".html,.htm,text/html" onChange={(e) => (e.target.files?.[0] && fromFile(e.target.files[0]), (e.target.value = ""))} />
+            </label>
+          </div>
+        </div>
+      )}
       {busy && <Progress value={0.5} label={busy} />}
     </div>
   );

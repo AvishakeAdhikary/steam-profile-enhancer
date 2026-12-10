@@ -1,0 +1,20 @@
+{
+  "_comment": "Firefox build: scripts/pack-extension.mjs merges this over manifest.json for spe-uploader-firefox.zip (Firefox runs MV3 backgrounds as event pages, not service workers).",
+  "background": {
+    "scripts": [
+      "shared.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "spe-uploader@avishakeadhikary.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

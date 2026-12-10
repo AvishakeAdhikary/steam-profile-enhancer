@@ -63,8 +63,28 @@ function nextPending(j, from) {
   return -1;
 }
 
+/* Public Steam pages the site may ask for (profile import, Points Shop). Nothing else is fetched,
+ * and never with your Steam cookies, so the site only ever sees what a logged-out visitor would. */
+const NET_ALLOWED = [
+  (u) => u.hostname === "steamcommunity.com" && /^\/(id|profiles)\/[^/]+\/?$/.test(u.pathname),
+  (u) => u.hostname === "api.steampowered.com" && u.pathname === "/ILoyaltyRewardsService/QueryRewardItems/v1/",
+];
+const NET_MAX = 4 * 1024 * 1024;
+
 const handlers = {
   /* from the SPE site (bridge.js) */
+  async "net:get"(m) {
+    let u;
+    try {
+      u = new URL(m.url);
+    } catch {
+      return { ok: false, status: 0, error: "bad url" };
+    }
+    if (u.protocol !== "https:" || !NET_ALLOWED.some((f) => f(u))) return { ok: false, status: 0, error: "the extension only reads Steam profile pages and the Points Shop" };
+    const r = await fetch(u.toString(), { credentials: "omit", headers: { "Accept-Language": "en" } });
+    const text = await r.text();
+    return { ok: r.ok, status: r.status, text: text.slice(0, NET_MAX) };
+  },
   async "job:begin"(m) {
     await put("draft", { id: m.id, label: m.label, created: Date.now(), items: [], cursor: 0, awaiting: null });
     return { ok: true };
