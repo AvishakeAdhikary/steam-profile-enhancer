@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  width: 340px;
+  padding: 12px;
+  font: 12px/1.5 ui-monospace, "JetBrains Mono", Consolas, monospace;
+  color: #f3efef;
+  background: #080606;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+h1 span {
+  color: #fb2c36;
+}
+h2 {
+  margin: 12px 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #aca2a1;
+}
+label {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 4px 0;
+  color: #aca2a1;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #ffffff2e;
+  background: #1e1919;
+  color: #f3efef;
+  padding: 4px 9px;
+  min-height: 24px;
+}
+button.primary {
+  background: #d41826;
+  border-color: #d41826;
+  color: #fff;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ff6568;
+  outline-offset: 2px;
+}
+.muted {
+  color: #aca2a1;
+}
+.row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+  max-height: 240px;
+  overflow: auto;
+}
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+li .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.done {
+  color: #56d57b;
+}
+.skipped {
+  color: #fabb41;
+}
+footer {
+  margin-top: 12px;
+  border-top: 1px solid #ffffff17;
+  padding-top: 8px;
+}
+a {
+  color: #ff6568;
+}

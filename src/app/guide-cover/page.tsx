@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { GuideCoverTool } from "@/components/tools/guide-cover-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Guide cover" };
+export const metadata = toolMetadata("guide-cover");
 
 export default function Page() {
-  return <GuideCoverTool />;
+  return (
+    <>
+      <GuideCoverTool />
+      <ToolAbout id="guide-cover" />
+    </>
+  );
 }

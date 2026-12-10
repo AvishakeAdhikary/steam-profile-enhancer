@@ -1,4 +1,5 @@
 "use client";
+import { SEND_TARGETS, sendFile } from "@/lib/handoff";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FrameSource } from "@/engine/decode";
 import { editDuration, editSize, sceneForEdit, type SourceEdit } from "@/engine/media-ops";
@@ -260,10 +261,12 @@ export function SourceList({ items, active, onPick, onRemove }: { items: FrameSo
   return (
     <ul className="flex gap-2 overflow-x-auto pb-1">
       {items.map((s) => (
-        <li key={s.id} className={cn("group relative w-28 shrink-0 cursor-pointer overflow-hidden rounded-md border", active === s.id ? "border-signal" : "border-border")} onClick={() => onPick(s.id)}>
-          {s.kind === "video" ? <video src={s.url} muted className="checker h-16 w-full object-cover" /> : <img src={s.url} alt="" className="checker h-16 w-full object-cover" /> /* eslint-disable-line @next/next/no-img-element */}
-          <div className="truncate px-1.5 py-0.5 text-[10px]">{s.name}</div>
-          <button onClick={(e) => (e.stopPropagation(), onRemove(s.id))} className="absolute right-1 top-1 hidden rounded bg-black/70 px-1 text-[10px] group-hover:block">
+        <li key={s.id} className={cn("group relative w-28 shrink-0 overflow-hidden rounded-md border", active === s.id ? "border-signal" : "border-border")}>
+          <button type="button" className="block w-full text-left" aria-pressed={active === s.id} onClick={() => onPick(s.id)}>
+            {s.kind === "video" ? <video src={s.url} muted className="checker h-16 w-full object-cover" aria-hidden /> : <img src={s.url} alt="" className="checker h-16 w-full object-cover" /> /* eslint-disable-line @next/next/no-img-element */}
+            <span className="block truncate px-1.5 py-0.5 text-[10px]">{s.name}</span>
+          </button>
+          <button type="button" aria-label={`remove ${s.name}`} onClick={() => onRemove(s.id)} className="absolute right-1 top-1 hidden min-h-6 min-w-6 rounded bg-black/70 px-1 text-[10px] group-focus-within:block group-hover:block">
             ✕
           </button>
         </li>
@@ -304,7 +307,7 @@ export interface MediaResult {
   h: number;
 }
 
-export function ResultCard({ r, budget, compareWith }: { r: MediaResult; budget?: number; compareWith?: number }) {
+export function ResultCard({ r, budget, compareWith, send = true }: { r: MediaResult; budget?: number; compareWith?: number; send?: boolean }) {
   const url = useObjectUrl(r.blob);
   const isVideo = r.blob.type.startsWith("video/");
   const isZip = r.blob.type === "application/zip";
@@ -330,6 +333,22 @@ export function ResultCard({ r, budget, compareWith }: { r: MediaResult; budget?
         {r.w}×{r.h} · {r.frames} frame{r.frames === 1 ? "" : "s"}
         {r.note ? ` · ${r.note}` : ""}
       </p>
+      {send && !isZip && <SendTo blob={r.blob} name={r.name} />}
+    </div>
+  );
+}
+
+/** "send to → tool" buttons: hands the file to another tool without downloading it. */
+export function SendTo({ blob, name, exclude }: { blob: Blob; name: string; exclude?: string }) {
+  const here = typeof window !== "undefined" ? window.location.pathname : "";
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="send the result to another tool">
+      <span className="font-hud text-[10px] uppercase tracking-wider text-subtle">send to →</span>
+      {SEND_TARGETS.filter((t) => t.href !== exclude && !here.endsWith(t.href)).map((t) => (
+        <button key={t.href} type="button" onClick={() => sendFile(blob, name, t.href)} className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:border-signal hover:text-foreground">
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }

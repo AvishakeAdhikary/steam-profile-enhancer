@@ -7,6 +7,7 @@ import { emptyScene, mediaLayer, NO_FRAME, type FrameKind, type Scene } from "@/
 import { LOOKS } from "@/engine/scene/looks";
 import { FRAME_KINDS } from "@/engine/scene/frames";
 import { runExport, sendResultToProfile } from "@/components/studio/export-panel";
+import { UploaderButton } from "@/components/studio/uploader-button";
 import { buildZip, downloadBlob, type ZipShowcase, type ZipExtra } from "@/engine/zip";
 import { Button, ColorInput, Field, PageHeader, Panel, Progress, Segmented, Select, Slider, TextInput, Toggle } from "@/components/ui";
 import { useImport } from "@/components/studio/hooks";
@@ -68,6 +69,7 @@ export function KitTool() {
   const [texts, setTexts] = useState(true);
   const [send, setSend] = useState(true);
   const [prog, setProg] = useState<{ s: string; p: number } | null>(null);
+  const [lastShows, setLastShows] = useState<ZipShowcase[] | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const pending = useRef<string | null>(null);
   const many = useRef<HTMLInputElement>(null);
@@ -132,6 +134,7 @@ export function KitTool() {
         if (ab?.body) extras.push({ path: "text/about.txt", data: ab.body });
         if (nm?.text) extras.push({ path: "text/name.txt", data: nm.text });
       }
+      setLastShows(shows);
       const { blob, name: zipName } = await buildZip(name, shows, extras, { kind: "steam-kit" });
       downloadBlob(blob, zipName);
       toast.success(`Kit ready: ${shows.length} showcases`);
@@ -185,13 +188,13 @@ export function KitTool() {
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center gap-1">
                       <span className="font-hud text-[10px] text-signal">{String(i + 1).padStart(2, "0")}</span>
-                      <Select className="flex-1" value={it.kind} onChange={(kind) => upd(it.id, { kind })} options={KINDS} />
+                      <Select label="showcase type" className="flex-1" value={it.kind} onChange={(kind) => upd(it.id, { kind })} options={KINDS} />
                       <button className="px-1 text-subtle hover:text-destructive" onClick={() => setItems((x) => x.filter((y) => y.id !== it.id))}>
                         ✕
                       </button>
                     </div>
                     {(it.kind === "workshop" || it.kind === "squares") && <Segmented size="xs" value={it.tier} onChange={(tier) => upd(it.id, { tier })} options={[1, 2, 3].map((t) => ({ value: t as WorkshopTier, label: `tier ${t}` }))} />}
-                    <Select value={it.look ?? ""} onChange={(v) => upd(it.id, { look: v || null })} options={[{ value: "", label: "style: same as all" }, ...LOOKS.map((l) => ({ value: l.id, label: l.label }))]} />
+                    <Select label="style for this file" value={it.look ?? ""} onChange={(v) => upd(it.id, { look: v || null })} options={[{ value: "", label: "style: same as all" }, ...LOOKS.map((l) => ({ value: l.id, label: l.label }))]} />
                     <div className="truncate text-[10px] text-subtle">{it.src ? `${it.src.name} · ${it.src.width}×${it.src.height}` : "drop or click to assign"}</div>
                   </div>
                 </li>
@@ -214,12 +217,12 @@ export function KitTool() {
           <Panel n="Y" title="style for all">
             <div className="space-y-3">
               <Field label="look">
-                <Select value={look} onChange={setLook} options={LOOKS.map((l) => ({ value: l.id, label: l.label }))} />
+                <Select label="style for all" value={look} onChange={setLook} options={LOOKS.map((l) => ({ value: l.id, label: l.label }))} />
               </Field>
               {look !== "original" && <Slider label="amount" value={amount} onChange={setAmount} format={(v) => `${Math.round(v * 100)}%`} />}
               <Field label="border">
                 <div className="flex items-center gap-2">
-                  <Select className="flex-1" value={frame} onChange={setFrame} options={FRAME_KINDS.map((f) => ({ value: f.id, label: f.label }))} />
+                  <Select label="border" className="flex-1" value={frame} onChange={setFrame} options={FRAME_KINDS.map((f) => ({ value: f.id, label: f.label }))} />
                   {frame !== "none" && <ColorInput value={frameColor} onChange={setFrameColor} />}
                 </div>
               </Field>
@@ -236,6 +239,11 @@ export function KitTool() {
                 ⤓ build kit zip
               </Button>
               {prog && <Progress value={prog.p} label={prog.s} />}
+              {lastShows && !prog && (
+                <div className="flex items-center gap-2">
+                  <UploaderButton project={name} shows={() => lastShows} />
+                </div>
+              )}
               <p className="text-[11px] leading-relaxed text-subtle">Each file fills its showcase (cover fit, auto height). For per-file control open the individual makers; the kit is the fast path. Folders are numbered in profile order with a README.</p>
             </div>
           </Panel>

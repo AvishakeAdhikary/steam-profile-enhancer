@@ -1,5 +1,5 @@
 "use client";
-import { forwardRef, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, forwardRef, isValidElement, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cn, fmtBytes } from "@/lib/cn";
 
 /* ───────────────────────── Button ───────────────────────── */
@@ -15,7 +15,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
           size === "xs" && "h-7 px-2 text-[11px]",
           size === "sm" && "h-8 px-3 text-xs",
           size === "md" && "h-10 px-4 text-sm",
-          variant === "primary" && "border-signal-solid bg-signal text-on-signal hover:bg-signal-soft glow",
+          variant === "primary" && "border-signal-solid bg-signal-solid text-on-signal hover:brightness-110 glow",
           variant === "secondary" && "border-border bg-elevated text-foreground hover:border-border-strong hover:bg-muted",
           variant === "ghost" && "border-transparent bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted",
           variant === "danger" && "border-destructive/50 bg-transparent text-destructive hover:bg-destructive/10",
@@ -32,17 +32,35 @@ export function Panel({ n, title, children, className, right, collapsible, defau
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className={cn("rounded-lg border border-border bg-card backdrop-blur-sm", className)}>
-      <header
-        className={cn("flex items-center gap-2 border-b border-border px-3 py-2", collapsible && "cursor-pointer select-none", !open && "border-b-0")}
-        onClick={collapsible ? () => setOpen((o) => !o) : undefined}
-      >
-        {n && <span className="font-hud text-[10px] text-signal">{n}</span>}
-        <h3 className="font-hud text-[11px] uppercase tracking-widest text-muted-foreground">
-          <span className="text-subtle">{"// "}</span>
-          {title}
-        </h3>
+      <header className={cn("flex items-center gap-2 border-b border-border px-3 py-2", !open && "border-b-0")}>
+        {n && (
+          <span className="font-hud text-[10px] text-signal" aria-hidden>
+            {n}
+          </span>
+        )}
+        <h2 className="font-hud text-[11px] uppercase tracking-widest text-muted-foreground">
+          {collapsible ? (
+            <button type="button" className="uppercase tracking-widest" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <span className="text-subtle" aria-hidden>
+                {"// "}
+              </span>
+              {title}
+            </button>
+          ) : (
+            <>
+              <span className="text-subtle" aria-hidden>
+                {"// "}
+              </span>
+              {title}
+            </>
+          )}
+        </h2>
         <div className="ml-auto flex items-center gap-1">{right}</div>
-        {collapsible && <span className="text-subtle text-xs">{open ? "−" : "+"}</span>}
+        {collapsible && (
+          <span className="text-subtle text-xs" aria-hidden>
+            {open ? "−" : "+"}
+          </span>
+        )}
       </header>
       {open && <div className="p-3">{children}</div>}
     </section>
@@ -57,6 +75,9 @@ function isSingleControl(children: ReactNode): boolean {
   const t = children.type;
   return t === "input" || t === "textarea" || t === "select" || t === TextInput || t === TextArea || t === NumberInput || t === Select || t === ColorInput;
 }
+
+/** id of the enclosing grouped Field's label, so inputs inside it get an accessible name */
+const FieldLabel = createContext<string | undefined>(undefined);
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
   const id = useId();
@@ -76,26 +97,37 @@ export function Field({ label, hint, children, className }: { label: string; hin
   return (
     <div role="group" aria-labelledby={id} className={cn("block space-y-1", className)}>
       {head}
-      {children}
+      <FieldLabel.Provider value={id}>{children}</FieldLabel.Provider>
     </div>
   );
 }
 
 const inputCls = "w-full rounded-md border border-input bg-background/60 px-2.5 py-1.5 text-sm text-foreground placeholder:text-subtle outline-none focus:border-signal focus:ring-1 focus:ring-ring";
 
+/** aria-labelledby from a grouped Field, unless the control already has its own name */
+function useFieldLabel(own?: string) {
+  const ctx = useContext(FieldLabel);
+  return own ? undefined : ctx;
+}
+
 export function TextInput(p: React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> }) {
-  return <input {...p} className={cn(inputCls, p.className)} />;
+  const lb = useFieldLabel(p["aria-label"]);
+  return <input aria-labelledby={lb} {...p} className={cn(inputCls, p.className)} />;
 }
 
 export function TextArea(p: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: React.Ref<HTMLTextAreaElement> }) {
-  return <textarea {...p} className={cn(inputCls, "min-h-24 font-mono leading-relaxed", p.className)} />;
+  const lb = useFieldLabel(p["aria-label"]);
+  return <textarea aria-labelledby={lb} {...p} className={cn(inputCls, "min-h-24 font-mono leading-relaxed", p.className)} />;
 }
 
-export function NumberInput({ value, onChange, min, max, step = 1, className, suffix }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; className?: string; suffix?: string }) {
+export function NumberInput({ value, onChange, min, max, step = 1, className, suffix, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; className?: string; suffix?: string; label?: string }) {
+  const lb = useFieldLabel(label);
   return (
     <div className={cn("relative", className)}>
       <input
         type="number"
+        aria-label={label}
+        aria-labelledby={lb}
         value={Number.isFinite(value) ? value : 0}
         min={min}
         max={max}
@@ -111,9 +143,10 @@ export function NumberInput({ value, onChange, min, max, step = 1, className, su
   );
 }
 
-export function Select<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] | readonly { value: T; label: string }[]; className?: string }) {
+export function Select<T extends string>({ value, onChange, options, className, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] | readonly { value: T; label: string }[]; className?: string; label?: string }) {
+  const lb = useFieldLabel(label);
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as T)} className={cn(inputCls, "appearance-none bg-[length:10px] pr-7", className)}>
+    <select aria-label={label} aria-labelledby={lb} value={value} onChange={(e) => onChange(e.target.value as T)} className={cn(inputCls, "appearance-none bg-[length:10px] pr-7", className)}>
       {options.map((o) => (
         <option key={o.value} value={o.value} className="bg-popover">
           {o.label}
@@ -156,19 +189,20 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
   );
 }
 
-export function Segmented<T extends string | number>({ value, onChange, options, className, size = "sm" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; title?: string }[]; className?: string; size?: "xs" | "sm" }) {
+export function Segmented<T extends string | number>({ value, onChange, options, className, size = "sm", label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; title?: string }[]; className?: string; size?: "xs" | "sm"; label?: string }) {
   return (
-    <div className={cn("inline-flex flex-wrap rounded-md border border-border bg-background/50 p-0.5", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex flex-wrap rounded-md border border-border bg-background/50 p-0.5", className)}>
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           title={o.title}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-[6px] font-mono transition-colors",
+            "min-h-6 min-w-6 rounded-[6px] font-mono transition-colors",
             size === "xs" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
-            value === o.value ? "bg-signal text-on-signal" : "text-muted-foreground hover:text-foreground",
+            value === o.value ? "bg-signal-solid text-on-signal" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
@@ -180,13 +214,17 @@ export function Segmented<T extends string | number>({ value, onChange, options,
 
 export function ColorInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="relative h-7 w-7 overflow-hidden rounded-md border border-border-strong" style={{ background: value }}>
-        <input type="color" value={value.length === 7 ? value : "#ffffff"} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+    <div className="flex items-center gap-2 text-sm">
+      <span className="relative h-7 w-7 overflow-hidden rounded-md border border-border-strong focus-within:ring-2 focus-within:ring-ring" style={{ background: value }}>
+        <input type="color" aria-label={label ?? "colour"} value={value.length === 7 ? value : "#ffffff"} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
       </span>
-      {label && <span className="text-muted-foreground">{label}</span>}
-      <input value={value} onChange={(e) => onChange(e.target.value)} className="w-20 bg-transparent font-mono text-xs text-subtle outline-none" />
-    </label>
+      {label && (
+        <span className="text-muted-foreground" aria-hidden>
+          {label}
+        </span>
+      )}
+      <input aria-label={`${label ?? "colour"} (hex)`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} className="w-20 rounded bg-transparent font-mono text-xs text-subtle outline-none focus:ring-1 focus:ring-ring" />
+    </div>
   );
 }
 
@@ -278,19 +316,62 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
   );
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Dialog behaviour: moves focus inside on open, keeps Tab inside, closes on Escape and gives
+ * focus back to whatever opened it.
+ */
+export function useDialog(ref: React.RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [open, onClose]);
+    const prev = document.activeElement as HTMLElement | null;
+    const el = ref.current;
+    const first = el?.querySelector<HTMLElement>("[autofocus], input, textarea, select") ?? el?.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? el)?.focus();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close.current();
+      } else if (e.key === "Tab" && el) {
+        const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+        if (!items.length) return;
+        const a = items[0], b = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === a) (e.preventDefault(), b.focus());
+        else if (!e.shiftKey && document.activeElement === b) (e.preventDefault(), a.focus());
+      }
+    };
+    window.addEventListener("keydown", k, true);
+    return () => {
+      window.removeEventListener("keydown", k, true);
+      prev?.focus?.();
+    };
+  }, [open, ref]);
+}
+
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useDialog(box, open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-[10vh] backdrop-blur-sm" onMouseDown={onClose}>
-      <div onMouseDown={(e) => e.stopPropagation()} className={cn("w-full rounded-lg border border-border-strong bg-popover shadow-2xl [animation:modal-in_.18s_ease-out]", wide ? "max-w-4xl" : "max-w-lg")}>
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        onMouseDown={(e) => e.stopPropagation()}
+        className={cn("w-full rounded-lg border border-border-strong bg-popover shadow-2xl outline-none [animation:modal-in_.18s_ease-out]", wide ? "max-w-4xl" : "max-w-lg")}
+      >
         <header className="flex items-center border-b border-border px-4 py-3">
-          <h2 className="font-hud text-xs uppercase tracking-widest text-muted-foreground">{"// "}{title}</h2>
+          <h2 id={id} className="font-hud text-xs uppercase tracking-widest text-muted-foreground">
+            <span aria-hidden>{"// "}</span>
+            {title}
+          </h2>
           <button onClick={onClose} className="ml-auto text-subtle hover:text-foreground" aria-label="close">
             ✕
           </button>

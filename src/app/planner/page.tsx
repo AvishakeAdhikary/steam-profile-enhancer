@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { PlannerTool } from "@/components/tools/planner-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Level & points planner" };
+export const metadata = toolMetadata("planner");
 
 export default function Page() {
-  return <PlannerTool />;
+  return (
+    <>
+      <PlannerTool />
+      <ToolAbout id="planner" />
+    </>
+  );
 }

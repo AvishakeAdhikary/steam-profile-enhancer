@@ -20,6 +20,7 @@ import { ShowcaseMini } from "@/components/steam/showcase-mini";
 import type { StudioStore } from "./store";
 import { useStore } from "zustand";
 import Link from "next/link";
+import { UploaderButton } from "./uploader-button";
 
 export interface ExportTarget {
   parts: ShowcaseNameParts;
@@ -193,6 +194,7 @@ export function ExportPanel({ store, layout, target, project, extraZip }: { stor
                   → profile preview
                 </Button>
               )}
+              <UploaderButton project={project} shows={async () => [{ parts: target.parts, files: res.files, rows: target.tier }, ...(extraZip ? await extraZip() : [])]} />
               <Segmented value={view} onChange={setView} size="xs" options={[{ value: "live", label: "live" }, { value: "exported", label: "exported" }]} />
             </div>
             <p className="font-hud text-[10px] uppercase tracking-wider text-subtle">

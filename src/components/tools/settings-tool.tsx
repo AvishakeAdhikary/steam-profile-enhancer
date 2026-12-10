@@ -6,6 +6,9 @@ import { Button, Field, NumberInput, PageHeader, Panel, Segmented, Slider, TextI
 import { clearAll, storageEstimate } from "@/lib/idb";
 import { toast } from "@/store/toasts";
 import { fmtBytes } from "@/lib/cn";
+import { deleteCachedModel, listCachedModels, type CachedModel } from "@/engine/ai/cache";
+import { disposeAi, hasWebGPU } from "@/engine/ai/client";
+import { DEFAULT_MODEL_HOST, MODELS } from "@/engine/ai/models";
 
 export function SettingsTool() {
   const s = useSettings();
@@ -102,6 +105,7 @@ export function SettingsTool() {
             </p>
           </div>
         </Panel>
+        <AiSettingsPanel />
         <Panel n="05" title="storage">
           <div className="space-y-3 text-[12px]">
             <p>
@@ -130,5 +134,56 @@ export function SettingsTool() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+function AiSettingsPanel() {
+  const s = useSettings();
+  const [models, setModels] = useState<CachedModel[]>([]);
+  const [gpu, setGpu] = useState<boolean | null>(null);
+  const refresh = () => void listCachedModels().then(setModels);
+  useEffect(() => {
+    refresh();
+    void hasWebGPU().then(setGpu);
+  }, []);
+  const label = (url: string) => MODELS.find((m) => url.includes(m.repo))?.label ?? url.split("/").slice(3, 5).join("/");
+  return (
+    <Panel n="06" title="on-device AI">
+      <div className="space-y-3 text-[12px]">
+        <Field label="run AI models on" hint={gpu === null ? "checking for WebGPU…" : gpu ? "WebGPU is available on this device." : "WebGPU isn't available here, so models run on the CPU."}>
+          <Segmented
+            size="xs"
+            value={s.aiBackend}
+            onChange={(aiBackend) => {
+              s.set({ aiBackend });
+              disposeAi();
+            }}
+            options={[{ value: "auto", label: "auto" }, { value: "webgpu", label: "gpu (webgpu)" }, { value: "wasm", label: "cpu (wasm)" }]}
+          />
+        </Field>
+        <Field label="model host" hint="Models are downloaded from here the first time you use them. Use a mirror with the same folder layout if Hugging Face is blocked.">
+          <TextInput value={s.aiHost} onChange={(e) => s.set({ aiHost: e.target.value.trim() || DEFAULT_MODEL_HOST })} spellCheck={false} />
+        </Field>
+        <div>
+          <p className="mb-1 font-hud text-[10px] uppercase tracking-wider text-subtle">downloaded models</p>
+          {models.length ? (
+            <ul className="space-y-1">
+              {models.map((m) => (
+                <li key={m.url} className="flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {label(m.url)} <span className="text-subtle">· {fmtBytes(m.bytes)}</span>
+                  </span>
+                  <Button size="xs" variant="ghost" onClick={async () => (await deleteCachedModel(m.url), disposeAi(), refresh())} aria-label={`delete ${label(m.url)}`}>
+                    delete
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-subtle">None yet. Models download when you first run an AI tool.</p>
+          )}
+        </div>
+      </div>
+    </Panel>
   );
 }

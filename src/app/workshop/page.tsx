@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { WorkshopTool } from "@/components/tools/workshop-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Workshop showcase" };
+export const metadata = toolMetadata("workshop");
 
 export default function Page() {
-  return <WorkshopTool />;
+  return (
+    <>
+      <WorkshopTool />
+      <ToolAbout id="workshop" />
+    </>
+  );
 }

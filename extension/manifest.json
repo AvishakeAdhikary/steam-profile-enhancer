@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "SPE Uploader",
+  "short_name": "SPE Uploader",
+  "version": "1.0.0",
+  "description": "Uploads files made with Steam Profile Enhancer to your Steam profile one by one, in order, with the right settings for each showcase.",
+  "homepage_url": "https://avishakeadhikary.github.io/steam-profile-enhancer/uploader/",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://steamcommunity.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["shared.js", "background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://avishakeadhikary.github.io/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://steamcommunity.com/sharedfiles/edititem/*", "https://steamcommunity.com/sharedfiles/filedetails/*"],
+      "js": ["shared.js", "steam.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "SPE Uploader",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "browser_specific_settings": {
+    "gecko": { "id": "spe-uploader@avishakeadhikary.github.io", "strict_min_version": "121.0" }
+  }
+}

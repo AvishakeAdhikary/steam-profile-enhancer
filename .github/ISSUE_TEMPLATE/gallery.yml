@@ -1,0 +1,45 @@
+name: Share a design in the gallery
+description: Submit a project to the community gallery.
+title: "[gallery] "
+labels: ["gallery"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing! In the app, open **Gallery → share yours**, fill it in and download the submission zip, then drag it into the box below.
+        A maintainer will check it. When it's approved, a bot opens a pull request and it goes live with the next deploy.
+  - type: textarea
+    id: entry-zip
+    attributes:
+      label: Submission zip
+      description: Drag the gallery_….zip file here. Wait until the upload finishes and a link appears.
+    validations:
+      required: true
+  - type: dropdown
+    id: entry-tool
+    attributes:
+      label: Made with
+      options: [designer, character, workshop, artwork, featured, screenshot, video-showcase, guide-cover]
+    validations:
+      required: true
+  - type: input
+    id: entry-tags
+    attributes:
+      label: Tags
+      description: Up to 6, separated by commas.
+  - type: dropdown
+    id: entry-license
+    attributes:
+      label: Licence
+      options: ["CC0", "CC BY 4.0"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: entry-rights
+    attributes:
+      label: Rights
+      options:
+        - label: I made this, and I have the right to share every image and video in it.
+          required: true
+        - label: It contains no personal information, slurs, or adult content.
+          required: true

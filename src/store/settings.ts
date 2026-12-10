@@ -17,6 +17,9 @@ interface SettingsState {
   bootSeen: boolean;
   previewQuality: number; // 0.5..1 preview render scale
   reduceMotion: boolean;
+  /** on-device AI: model host and backend */
+  aiHost: string;
+  aiBackend: "auto" | "webgpu" | "wasm";
   set: (p: Partial<Omit<SettingsState, "set">>) => void;
 }
 
@@ -33,6 +36,8 @@ export const useSettings = create<SettingsState>()(
       bootSeen: false,
       previewQuality: 1,
       reduceMotion: false,
+      aiHost: "https://huggingface.co",
+      aiBackend: "auto",
       set: (p) => set(p),
     }),
     { name: "spe:settings" },

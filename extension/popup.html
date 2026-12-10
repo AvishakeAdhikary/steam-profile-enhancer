@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SPE Uploader</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1><span aria-hidden="true">●</span> SPE Uploader</h1>
+    </header>
+    <main id="app" aria-live="polite"></main>
+    <section aria-labelledby="opts">
+      <h2 id="opts">options</h2>
+      <label><input type="checkbox" id="autoNext" /> open the next upload automatically</label>
+      <label><input type="checkbox" id="autoSubmit" /> press Save for me (after I tick Steam's agreement)</label>
+    </section>
+    <footer><a id="site" target="_blank" rel="noopener">open Steam Profile Enhancer ↗</a></footer>
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

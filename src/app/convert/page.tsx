@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { ConvertTool } from "@/components/tools/convert-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Converter" };
+export const metadata = toolMetadata("convert");
 
 export default function Page() {
-  return <ConvertTool />;
+  return (
+    <>
+      <ConvertTool />
+      <ToolAbout id="convert" />
+    </>
+  );
 }

@@ -11,6 +11,24 @@ import { blobKey, getBlob, loadProject, putBlob, saveProject, deleteProject, typ
 import { renderStill } from "@/engine/export";
 import { relayoutScene, layerRegion, fitScale, type StudioStore } from "./store";
 
+/** Warns before decoding very large files, scaled to the device's memory. */
+export function memoryWarning(bytes: number): string | null {
+  const gb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  const limit = (gb <= 4 ? 80 : 250) * 1024 * 1024;
+  if (bytes > 500 * 1024 * 1024) return "over 500 MB. This may fail; trim it in a video editor first.";
+  if (bytes > limit) return `large file (${Math.round(bytes / 1024 / 1024)} MB). Decoding may be slow and use a lot of memory${gb <= 4 ? " on this device" : ""}.`;
+  return null;
+}
+
+/** Turns low-level failures into something a person can act on. */
+export function friendlyError(name: string, e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (e instanceof RangeError || /allocation|out of memory|memory access out of bounds|bad_alloc/i.test(m)) return `${name}: ran out of memory. Try a shorter clip, a smaller file, or close other tabs.`;
+  if (/ffmpeg failed/i.test(m)) return `${name}: ffmpeg couldn't convert this file (it may be damaged or use an unusual codec).`;
+  if (/Failed to fetch|NetworkError/i.test(m)) return `${name}: a download failed. Check your connection and try again.`;
+  return m.startsWith(`"${name}"`) || m.includes(name) ? m : `${name}: ${m}`;
+}
+
 /** Decodes dropped files with progress in the ticker and toasts for notes/errors. */
 export function useImport() {
   const [busy, setBusy] = useState(false);
@@ -19,13 +37,15 @@ export function useImport() {
     setBusy(true);
     const jobs = useJobs.getState();
     for (const f of files) {
+      const warn = memoryWarning(f.size);
+      if (warn) toast.warn(`${f.name}: ${warn}`);
       const id = jobs.start(`import ${f.name.slice(0, 24)}`);
       try {
         const src = await addMedia(f, { onStatus: (s) => jobs.update(id, s, 0), onProgress: (p) => jobs.update(id, "decoding", p) });
         src.notes.forEach((n) => toast.info(`${f.name}: ${n}`));
         out.push(src);
       } catch (e) {
-        toast.error(`${f.name}: ${(e as Error).message}`);
+        toast.error(friendlyError(f.name, e));
       } finally {
         jobs.finish(id);
       }
@@ -142,7 +162,7 @@ export function useAutosave<E>(toolId: string, stores: StudioStore[], extra: E, 
     let cancelled = false;
     // opening a library project (?project=…) or a remote file (?src=…) wins over the autosave
     const qp = new URLSearchParams(window.location.search);
-    if (qp.get("project") || qp.get("src")) {
+    if (qp.get("project") || qp.get("src") || qp.get("handoff")) {
       setRestored(true);
       return;
     }
@@ -229,7 +249,19 @@ export function useProjectParam<E>(toolId: string, stores: StudioStore[], setExt
 /** `?src=<url>` opens a remote file (via the proxy when set), e.g. from the backgrounds browser. */
 export function useSrcParam(onFiles: (files: File[]) => void | Promise<void>) {
   useEffect(() => {
-    const url = new URLSearchParams(window.location.search).get("src");
+    const params = new URLSearchParams(window.location.search);
+    const handoffKey = params.get("handoff");
+    if (handoffKey) {
+      (async () => {
+        const { takeHandoff } = await import("@/lib/handoff");
+        const f = await takeHandoff(handoffKey);
+        history.replaceState(null, "", window.location.pathname);
+        if (f) await onFiles([f]);
+        else toast.error("That file is no longer available. Send it again from the other tool.");
+      })();
+      return;
+    }
+    const url = params.get("src");
     if (!url) return;
     (async () => {
       try {

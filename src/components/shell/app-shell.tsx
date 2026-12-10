@@ -7,8 +7,8 @@ import { cn } from "@/lib/cn";
 import { useSettings } from "@/store/settings";
 import { useCaps } from "@/store/caps";
 import { useJobs } from "@/store/jobs";
-import { useToasts } from "@/store/toasts";
-import { Dot, Kbd } from "@/components/ui";
+import { toast, useToasts } from "@/store/toasts";
+import { Dot, Kbd, Modal, useDialog } from "@/components/ui";
 import { Terminal } from "./terminal";
 import { BootSequence } from "./boot";
 
@@ -18,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const init = useCaps((s) => s.init);
   const [palette, setPalette] = useState(false);
   const [term, setTerm] = useState(false);
+  const [keys, setKeys] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme === "phosphor" ? "phosphor" : "";
@@ -31,6 +32,26 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [init, enginePref]);
 
+  // last line of defence: explain out-of-memory crashes instead of failing silently
+  useEffect(() => {
+    const oom = (reason: unknown) => {
+      const m = reason instanceof Error ? reason.message : String(reason ?? "");
+      if (reason instanceof RangeError || /allocation failed|out of memory|bad_alloc/i.test(m)) {
+        toast.error("Ran out of memory. Try a shorter clip, a smaller output size, or close other tabs, then try again.");
+        return true;
+      }
+      return false;
+    };
+    const onRej = (e: PromiseRejectionEvent) => void (oom(e.reason) && e.preventDefault());
+    const onErr = (e: ErrorEvent) => void oom(e.error ?? e.message);
+    window.addEventListener("unhandledrejection", onRej);
+    window.addEventListener("error", onErr);
+    return () => {
+      window.removeEventListener("unhandledrejection", onRej);
+      window.removeEventListener("error", onErr);
+    };
+  }, []);
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -41,6 +62,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       } else if (!typing && (e.key === "`" || e.key === "~")) {
         e.preventDefault();
         setTerm((p) => !p);
+      } else if (!typing && e.key === "?") {
+        e.preventDefault();
+        setKeys((p) => !p);
       } else if (!typing && e.key === "/") {
         e.preventDefault();
         setPalette(true);
@@ -52,10 +76,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="bg-grid flex min-h-dvh flex-col">
+      <a href="#main" className="sr-only z-[90] rounded-md bg-signal-solid px-3 py-2 text-sm text-on-signal focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+        skip to content
+      </a>
       <BootSequence />
-      <Header onSearch={() => setPalette(true)} onTerminal={() => setTerm((t) => !t)} />
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-16 pt-6 md:px-6">{children}</main>
+      <Header onSearch={() => setPalette(true)} onTerminal={() => setTerm((t) => !t)} onKeys={() => setKeys(true)} />
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-16 pt-6 outline-none md:px-6">
+        {children}
+      </main>
       <Ticker />
+      <KeyboardHelp open={keys} onClose={() => setKeys(false)} />
       {palette && <CommandPalette onClose={() => setPalette(false)} onTerminal={() => (setPalette(false), setTerm(true))} />}
       {term && <Terminal onClose={() => setTerm(false)} />}
       <Toasts />
@@ -63,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Header({ onSearch, onTerminal }: { onSearch: () => void; onTerminal: () => void }) {
+function Header({ onSearch, onTerminal, onKeys }: { onSearch: () => void; onTerminal: () => void; onKeys: () => void }) {
   const path = usePathname();
   const theme = useSettings((s) => s.theme);
   const set = useSettings((s) => s.set);
@@ -115,11 +145,14 @@ function Header({ onSearch, onTerminal }: { onSearch: () => void; onTerminal: ()
           })}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={onSearch} className="hidden h-9 items-center gap-2 rounded-md border border-border px-2.5 text-xs text-subtle hover:text-foreground sm:flex" aria-label="search tools">
+          <button onClick={onSearch} className="hidden h-9 items-center gap-2 rounded-md border border-border px-2.5 text-xs text-subtle hover:text-foreground sm:flex" title="search tools (Ctrl+K)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             search <Kbd>⌘K</Kbd>
           </button>
-          <button onClick={onTerminal} title="terminal (~)" className="hidden h-9 w-9 items-center justify-center rounded-md border border-border font-mono text-xs text-subtle hover:text-foreground sm:flex">
+          <button onClick={onKeys} title="keyboard shortcuts (?)" aria-label="keyboard shortcuts" className="hidden h-9 w-9 items-center justify-center rounded-md border border-border font-mono text-xs text-subtle hover:text-foreground sm:flex">
+            ?
+          </button>
+          <button onClick={onTerminal} title="terminal (~)" aria-label="open terminal" className="hidden h-9 w-9 items-center justify-center rounded-md border border-border font-mono text-xs text-subtle hover:text-foreground sm:flex">
             &gt;_
           </button>
           <Link href="/settings/" title={caps ? `${caps.engine.toUpperCase()} · ${caps.reason}` : "probing…"} className="flex h-9 items-center gap-1.5 rounded-md border border-border px-2.5 font-hud text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground">
@@ -182,7 +215,8 @@ function CommandPalette({ onClose, onTerminal }: { onClose: () => void; onTermin
   const set = useSettings((s) => s.set);
   const theme = useSettings((s) => s.theme);
   const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => inp.current?.focus(), []);
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, true, onClose);
   type Item = { key: string; label: string; sub: string; run: () => void };
   const items: Item[] = useMemo(() => {
     const tools = TOOLS.map((t) => ({ t, s: score(t, q) }))
@@ -205,37 +239,50 @@ function CommandPalette({ onClose, onTerminal }: { onClose: () => void; onTermin
   };
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={onClose}>
-      <div onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl [animation:modal-in_.15s_ease-out]">
+      <div ref={box} role="dialog" aria-modal="true" aria-label="command palette" onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl [animation:modal-in_.15s_ease-out]">
         <div className="flex items-center gap-2 border-b border-border px-3">
-          <span className="text-signal">&gt;</span>
+          <span className="text-signal" aria-hidden>
+            &gt;
+          </span>
           <input
             ref={inp}
+            role="combobox"
+            aria-label="search tools and actions"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-activedescendant={items[i] ? `palette-${items[i].key}` : undefined}
+            aria-autocomplete="list"
             value={q}
             onChange={(e) => (setQ(e.target.value), setI(0))}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") (e.preventDefault(), setI((x) => Math.min(items.length - 1, x + 1)));
               else if (e.key === "ArrowUp") (e.preventDefault(), setI((x) => Math.max(0, x - 1)));
               else if (e.key === "Enter") pick(items[i]);
-              else if (e.key === "Escape") onClose();
             }}
             placeholder="search tools & actions…"
             className="h-12 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-subtle"
           />
           <Kbd>esc</Kbd>
         </div>
-        <ul className="max-h-[50vh] overflow-auto p-1.5">
+        <ul id="palette-list" role="listbox" aria-label="results" className="max-h-[50vh] overflow-auto p-1.5">
           {items.map((it, k) => (
-            <li key={it.key}>
-              <button onMouseEnter={() => setI(k)} onClick={() => pick(it)} className={cn("w-full rounded-md px-3 py-2 text-left", k === i ? "bg-signal-faint" : "")}>
-                <div className="flex items-center gap-2 text-sm">
-                  {k === i && <span className="text-signal">&gt;</span>}
-                  {it.label}
-                </div>
-                <div className="line-clamp-1 text-xs text-subtle">{it.sub}</div>
-              </button>
+            <li key={it.key} id={`palette-${it.key}`} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => pick(it)} className={cn("w-full cursor-pointer rounded-md px-3 py-2 text-left", k === i ? "bg-signal-faint" : "")}>
+              <div className="flex items-center gap-2 text-sm">
+                {k === i && (
+                  <span className="text-signal" aria-hidden>
+                    &gt;
+                  </span>
+                )}
+                {it.label}
+              </div>
+              <div className="line-clamp-1 text-xs text-subtle">{it.sub}</div>
             </li>
           ))}
-          {!items.length && <li className="p-4 text-center text-sm text-subtle">no match</li>}
+          {!items.length && (
+            <li className="p-4 text-center text-sm text-subtle" role="option" aria-selected="false" aria-disabled="true">
+              no match
+            </li>
+          )}
         </ul>
       </div>
     </div>
@@ -265,8 +312,10 @@ function Ticker() {
         )}
         <div className="flex min-w-max animate-ticker gap-10 whitespace-nowrap pl-4 font-hud text-[10px] tracking-wider text-subtle hover:[animation-play-state:paused]">
           {[...items, ...items].map((t, i) => (
-            <span key={i} className="flex items-center gap-2">
-              <span className="text-signal">●</span>
+            <span key={i} className="flex items-center gap-2" aria-hidden={i >= items.length || undefined}>
+              <span className="text-signal" aria-hidden>
+                ●
+              </span>
               {t}
             </span>
           ))}
@@ -280,7 +329,7 @@ function Toasts() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
   return (
-    <div className="fixed bottom-12 right-4 z-[70] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+    <div className="fixed bottom-12 right-4 z-[70] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
         <button
           key={t.id}
@@ -293,10 +342,66 @@ function Toasts() {
             t.kind === "info" && "border-border-strong",
           )}
         >
-          <span className={cn("mr-1", t.kind === "error" ? "text-destructive" : t.kind === "success" ? "text-success" : t.kind === "warn" ? "text-warning" : "text-signal")}>●</span>
+          <span className="sr-only">{t.kind === "error" ? "Error: " : t.kind === "warn" ? "Warning: " : ""}</span>
+          <span aria-hidden className={cn("mr-1", t.kind === "error" ? "text-destructive" : t.kind === "success" ? "text-success" : t.kind === "warn" ? "text-warning" : "text-signal")}>●</span>
           {t.text}
         </button>
       ))}
     </div>
+  );
+}
+
+const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
+  {
+    group: "anywhere",
+    keys: [
+      ["Ctrl+K  or  /", "search tools and actions"],
+      ["?", "this list"],
+      ["~", "terminal (engine, budget, dither, hex fix…)"],
+      ["Tab", "first press: skip to content"],
+      ["Ctrl+V", "paste an image or file into the open tool"],
+    ],
+  },
+  {
+    group: "editors (canvas focused)",
+    keys: [
+      ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "undo / redo"],
+      ["Space", "play / pause"],
+      ["Arrow keys (Shift = 10 px)", "nudge the selected layer"],
+      ["Ctrl / Alt / Shift + wheel", "scale the selected layer"],
+      ["Ctrl+D", "duplicate layer"],
+      ["Delete", "remove layer"],
+    ],
+  },
+  {
+    group: "dialogs",
+    keys: [
+      ["Esc", "close"],
+      ["↑ ↓ Enter", "move and pick in the search list"],
+    ],
+  },
+];
+
+function KeyboardHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} title="keyboard shortcuts">
+      <div className="space-y-4">
+        {SHORTCUTS.map((g) => (
+          <section key={g.group}>
+            <h3 className="mb-1.5 font-hud text-[10px] uppercase tracking-wider text-subtle">{g.group}</h3>
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-x-3 gap-y-1.5 text-[12px]">
+              {g.keys.map(([k, d]) => (
+                <div key={k} className="contents">
+                  <dt>
+                    <Kbd>{k}</Kbd>
+                  </dt>
+                  <dd className="text-muted-foreground">{d}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </Modal>
   );
 }

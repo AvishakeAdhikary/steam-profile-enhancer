@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { PreviewTool } from "@/components/tools/preview-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Profile preview" };
+export const metadata = toolMetadata("preview");
 
 export default function Page() {
-  return <PreviewTool />;
+  return (
+    <>
+      <PreviewTool />
+      <ToolAbout id="preview" />
+    </>
+  );
 }

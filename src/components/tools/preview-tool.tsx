@@ -243,7 +243,7 @@ function ProfileFields() {
         </div>
         <Toggle label="full-width background" checked={p.fullWidthBg} onChange={(fullWidthBg) => p.set({ fullWidthBg })} />
         <Field label="profile theme">
-          <Select value={p.theme} onChange={(theme) => p.set({ theme })} options={Object.entries(THEMES).map(([value, t]) => ({ value: value as ProfileData["theme"], label: t.label }))} />
+          <Select label="profile theme" value={p.theme} onChange={(theme) => p.set({ theme })} options={Object.entries(THEMES).map(([value, t]) => ({ value: value as ProfileData["theme"], label: t.label }))} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="badges">
@@ -270,7 +270,7 @@ function ShowcaseEditor({ selected, setSelected }: { selected: string | null; se
     <Panel n="02" title="showcases" right={<span className={cn("text-[10px]", levelSlots > slots ? "text-warning" : "text-subtle")}>{used} used · {slots} from level</span>}>
       <div className="space-y-3">
         <div className="flex gap-2">
-          <Select className="flex-1" value={kind} onChange={setKind} options={KIND_OPTIONS} />
+          <Select label="showcase to add" className="flex-1" value={kind} onChange={setKind} options={KIND_OPTIONS} />
           <Button size="sm" onClick={() => setSelected(p.addShowcase({ kind, tier: 1, extraSlot: levelSlots >= slots, images: [], label: kind === "workshop" ? (p.showcases.some((s) => s.kind === "workshop" && s.label === "A") ? "B" : "A") : undefined }))}>
             + add
           </Button>
@@ -279,16 +279,16 @@ function ShowcaseEditor({ selected, setSelected }: { selected: string | null; se
           {p.showcases.map((s, i) => (
             <li key={s.id} onClick={() => setSelected(s.id)} className={cn("group flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs", selected === s.id ? "border-signal bg-signal-faint" : "border-transparent hover:bg-muted")}>
               <span className="font-hud text-[10px] text-signal">{String(i + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 flex-1 truncate">
+              <button type="button" aria-pressed={selected === s.id} onClick={(e) => (e.stopPropagation(), setSelected(s.id))} className="min-w-0 flex-1 truncate text-left">
                 {SHOWCASES[s.kind].label}
                 {s.label ? ` ${s.label}` : ""}
                 {SHOWCASES[s.kind].upgradable && s.tier > 1 ? ` · tier ${s.tier}` : ""}
-              </span>
+              </button>
               {s.extraSlot && <span className="rounded bg-warning/15 px-1 text-[9px] text-warning">+slot</span>}
-              <span className="hidden gap-1 group-hover:flex">
-                <button onClick={(e) => (e.stopPropagation(), p.moveShowcase(s.id, -1))} className="text-subtle hover:text-foreground">↑</button>
-                <button onClick={(e) => (e.stopPropagation(), p.moveShowcase(s.id, 1))} className="text-subtle hover:text-foreground">↓</button>
-                <button onClick={(e) => (e.stopPropagation(), p.removeShowcase(s.id), selected === s.id && setSelected(null))} className="text-subtle hover:text-destructive">✕</button>
+              <span className="hidden gap-1 group-focus-within:flex group-hover:flex">
+                <button aria-label="move up" onClick={(e) => (e.stopPropagation(), p.moveShowcase(s.id, -1))} className="min-h-6 min-w-6 text-subtle hover:text-foreground">↑</button>
+                <button aria-label="move down" onClick={(e) => (e.stopPropagation(), p.moveShowcase(s.id, 1))} className="min-h-6 min-w-6 text-subtle hover:text-foreground">↓</button>
+                <button aria-label="remove showcase" onClick={(e) => (e.stopPropagation(), p.removeShowcase(s.id), selected === s.id && setSelected(null))} className="min-h-6 min-w-6 text-subtle hover:text-destructive">✕</button>
               </span>
             </li>
           ))}

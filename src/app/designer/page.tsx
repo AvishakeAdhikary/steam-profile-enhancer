@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { DesignerTool } from "@/components/tools/designer-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Profile designer" };
+export const metadata = toolMetadata("designer");
 
 export default function Page() {
-  return <DesignerTool />;
+  return (
+    <>
+      <DesignerTool />
+      <ToolAbout id="designer" />
+    </>
+  );
 }

@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { AvatarTool } from "@/components/tools/avatar-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Avatar studio" };
+export const metadata = toolMetadata("avatar");
 
 export default function Page() {
-  return <AvatarTool />;
+  return (
+    <>
+      <AvatarTool />
+      <ToolAbout id="avatar" />
+    </>
+  );
 }

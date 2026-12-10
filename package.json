@@ -10,9 +10,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "postinstall": "node scripts/copy-ffmpeg.mjs",
-    "prebuild": "node scripts/copy-ffmpeg.mjs",
-    "typecheck": "tsc --noEmit"
+    "postinstall": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/build-gallery.mjs",
+    "prebuild": "node scripts/copy-ffmpeg.mjs && node scripts/copy-ort.mjs && node scripts/pack-extension.mjs && node scripts/build-gallery.mjs",
+    "typecheck": "tsc --noEmit",
+    "pack:extension": "node scripts/pack-extension.mjs",
+    "gallery:check": "node scripts/build-gallery.mjs --check",
+    "assets": "node scripts/make-assets.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -26,6 +29,7 @@
     "idb-keyval": "^6.3.0",
     "mp4-muxer": "^5.2.2",
     "next": "16.5.1",
+    "onnxruntime-web": "^1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "upng-js": "^2.1.0",
@@ -34,6 +38,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",

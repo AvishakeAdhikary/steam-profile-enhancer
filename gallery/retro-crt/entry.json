@@ -1,0 +1,13 @@
+{
+  "title": "Retro CRT",
+  "author": "SPE",
+  "tool": "designer",
+  "tags": [
+    "retro",
+    "crt",
+    "scanlines"
+  ],
+  "description": "Scanlines, curvature and a glowing terminal title for an arcade look.",
+  "license": "CC0-1.0",
+  "added": "2026-12-10"
+}

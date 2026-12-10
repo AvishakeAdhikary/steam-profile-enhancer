@@ -7,6 +7,7 @@ import { emptyScene, mediaLayer, type Scene } from "@/engine/scene/types";
 import { displayRects } from "@/components/steam/showcase-mini";
 import { runExport, sendResultToProfile } from "@/components/studio/export-panel";
 import { convertScene } from "@/engine/media-ops";
+import { UploaderButton } from "@/components/studio/uploader-button";
 import { buildZip, downloadBlob, type ZipShowcase } from "@/engine/zip";
 import { Button, Field, NumberInput, PageHeader, Panel, Progress, Segmented, Select, Toggle } from "@/components/ui";
 import { Dropzone } from "@/components/ui/dropzone";
@@ -123,6 +124,7 @@ export function BackgroundTool() {
   const [zoom, setZoom] = useState(0.5);
   const [avatar, setAvatar] = useState(true);
   const [prog, setProg] = useState<string | null>(null);
+  const [lastShows, setLastShows] = useState<ZipShowcase[] | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const placed = useMemo(() => place(blocks), [blocks]);
   const bgScale = src ? PROFILE.backgroundWidth / src.width : 1;
@@ -226,6 +228,7 @@ export function BackgroundTool() {
         const blob = await fetch(src.url).then((r) => r.blob());
         useProfile.getState().set({ background: await putBlob(blob) });
       }
+      setLastShows(shows);
       const { blob, name } = await buildZip(slugify(src.name.replace(/\.[^.]+$/, "")) || "background", shows, extras, { kind: "background-cut" });
       downloadBlob(blob, name);
       toast.success(send ? "Exported and sent to Profile Preview" : "Exported");
@@ -255,14 +258,14 @@ export function BackgroundTool() {
           >
             <ul className="space-y-2">
               {blocks.map((b, i) => (
-                <li key={b.id} onClick={() => setSel(b.id)} className={cn("space-y-2 rounded-md border p-2", sel === b.id ? "border-signal" : "border-border")}>
+                <li key={b.id} onClick={() => setSel(b.id)} onFocus={() => setSel(b.id)} className={cn("space-y-2 rounded-md border p-2", sel === b.id ? "border-signal" : "border-border")}>
                   <div className="flex items-center gap-2">
                     <span className="font-hud text-[10px] text-signal">{String(i + 1).padStart(2, "0")}</span>
-                    <Select className="flex-1" value={b.kind} onChange={(kind) => upd(b.id, { kind, height: kind === "featured" ? 630 : kind === "workshop" ? 430 : 506 })} options={KINDS} />
-                    <button className="text-subtle hover:text-foreground" onClick={() => setBlocks((bs) => (i > 0 ? [...bs.slice(0, i - 1), bs[i], bs[i - 1], ...bs.slice(i + 1)] : bs))}>
+                    <Select label="showcase type" className="flex-1" value={b.kind} onChange={(kind) => upd(b.id, { kind, height: kind === "featured" ? 630 : kind === "workshop" ? 430 : 506 })} options={KINDS} />
+                    <button aria-label="move up" className="min-h-6 min-w-6 text-subtle hover:text-foreground" onClick={() => setBlocks((bs) => (i > 0 ? [...bs.slice(0, i - 1), bs[i], bs[i - 1], ...bs.slice(i + 1)] : bs))}>
                       ↑
                     </button>
-                    <button className="text-subtle hover:text-destructive" onClick={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}>
+                    <button aria-label="remove showcase" className="min-h-6 min-w-6 text-subtle hover:text-destructive" onClick={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}>
                       ✕
                     </button>
                   </div>
@@ -302,6 +305,7 @@ export function BackgroundTool() {
                 <Button disabled={!src || !!prog} onClick={() => exportAll(true)}>
                   ⤓ + send to preview
                 </Button>
+                {lastShows && !prog && src && <UploaderButton project={slugify(src.name.replace(/\.[^.]+$/, "")) || "background"} shows={() => lastShows} />}
               </div>
               {prog && <Progress value={0.5} label={prog} />}
               <p className="text-[11px] leading-relaxed text-subtle">Pieces line up with the background at 1920px wide (the size Steam shows it). Animated backgrounds export as frame-synced GIFs, so every piece moves together. Use the nudge controls if your layout differs.</p>

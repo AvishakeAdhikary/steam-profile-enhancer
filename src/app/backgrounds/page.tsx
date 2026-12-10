@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { BackgroundsTool } from "@/components/tools/backgrounds-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Backgrounds" };
+export const metadata = toolMetadata("backgrounds");
 
 export default function Page() {
-  return <BackgroundsTool />;
+  return (
+    <>
+      <BackgroundsTool />
+      <ToolAbout id="backgrounds" />
+    </>
+  );
 }

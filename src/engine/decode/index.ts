@@ -4,7 +4,18 @@
  * fallback for containers/codecs the browser cannot play.
  */
 import { sniffFile, type MediaFormat, type SniffResult } from "../sniff";
-import { toPlayableMp4 } from "../ffmpeg";
+import { ffmpegRun, toPlayableMp4 } from "../ffmpeg";
+
+/** Decode failures with a user-facing message and a kind for the UI. */
+export class DecodeError extends Error {
+  constructor(
+    message: string,
+    public kind: "unsupported" | "decode" | "memory",
+  ) {
+    super(message);
+    this.name = "DecodeError";
+  }
+}
 
 export type SourceKind = "image" | "animation" | "video";
 
@@ -342,11 +353,36 @@ export async function decodeFile(file: File | Blob, opts: DecodeOptions = {}): P
   const name = (file as File).name ?? "media";
   const sniff: SniffResult = await sniffFile(file as File);
   const { format, cls, mime } = sniff;
-  if (cls === "unknown") throw new Error(`Unsupported or unrecognised file: ${name}`);
+  if (cls === "unknown") {
+    // last resort: ffmpeg reads many containers we don't sniff (old camera formats, odd codecs)
+    opts.onStatus?.("unknown format, trying ffmpeg…");
+    try {
+      const mp4 = await toPlayableMp4(file, (name.split(".").pop() ?? "bin").toLowerCase(), { onProgress: opts.onProgress, onStatus: opts.onStatus });
+      const url = URL.createObjectURL(mp4);
+      const v = await loadVideo(url);
+      return videoSource(mp4, name, "mp4", url, v, ["unrecognised format; converted with ffmpeg"]);
+    } catch {
+      throw new DecodeError(`"${name}" isn't an image or video this app can read. Supported: MP4, MOV, WebM, MKV, AVI, WMV, FLV, MPEG, TS, 3GP, OGV, GIF, APNG, WebP, AVIF, PNG, JPG, BMP, ICO, SVG, TIFF, HEIC and PSD.`, "unsupported");
+    }
+  }
 
   if (cls === "image") {
     opts.onStatus?.(`decoding ${format.toUpperCase()}…`);
-    return stillSource(file, name, format, await bitmapFromBlob(file, format));
+    try {
+      return stillSource(file, name, format, await bitmapFromBlob(file, format));
+    } catch (e) {
+      // the browser can't decode it (e.g. AVIF/HEIC/BMP variants): convert one frame with ffmpeg
+      if (format === "psd") throw e;
+      opts.onStatus?.(`${format.toUpperCase()} not supported by this browser, converting with ffmpeg…`);
+      try {
+        const png = await ffmpegRun(file, format, { ext: "png", args: ["-frames:v", "1"], onStatus: opts.onStatus });
+        const s = stillSource(file, name, format, await createImageBitmap(new Blob([png as BlobPart], { type: "image/png" })));
+        s.notes.push("converted with ffmpeg because this browser can't decode it");
+        return s;
+      } catch {
+        throw new DecodeError(`Couldn't decode "${name}" (${format.toUpperCase()}). The file may be damaged, or this browser can't read it. Try converting it to PNG first.`, "decode");
+      }
+    }
   }
 
   if (cls === "animation") {
@@ -392,6 +428,13 @@ export async function decodeFile(file: File | Blob, opts: DecodeOptions = {}): P
   const url = URL.createObjectURL(mp4);
   const v = await loadVideo(url);
   return videoSource(mp4, name, format, url, v, notes);
+}
+
+/** A source made of already-decoded frames (e.g. frames processed by an AI model). */
+export function framesSource(frames: ImageBitmap[], delayMs: number, name: string): FrameSource {
+  const delays = frames.map(() => Math.max(10, delayMs));
+  const src = animSource(new Blob([], { type: "image/png" }), name, "png", { frames, delays, width: frames[0].width, height: frames[0].height, notes: [] });
+  return { ...src, bytes: 0 };
 }
 
 /** Read every frame of a source at a fixed fps into ImageBitmaps (used by tools that need random access). */

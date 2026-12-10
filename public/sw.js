@@ -1,5 +1,6 @@
 /* SPE service worker: offline app shell. Same-origin GETs only; the optional proxy is never cached. */
-const VERSION = "spe-v1";
+const VERSION = "spe-v2";
+// other caches (e.g. "spe-models-v1" for downloaded AI models) belong to the app and are kept
 const BASE = new URL("./", self.location).pathname; // honours the GitHub Pages basePath
 
 self.addEventListener("install", (e) => {
@@ -10,7 +11,7 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^spe-v\d+$/.test(k) && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

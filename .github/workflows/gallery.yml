@@ -1,0 +1,73 @@
+name: Gallery
+
+# 1. Pull requests that touch gallery/ are validated.
+# 2. When a maintainer adds the "gallery:approved" label to a submission issue, the attached zip
+#    becomes gallery/<slug>/ in a new pull request. Only people with triage rights can add labels.
+on:
+  pull_request:
+    paths: ["gallery/**", "scripts/build-gallery.mjs"]
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/build-gallery.mjs --check
+
+  intake:
+    if: github.event_name == 'issues' && github.event.label.name == 'gallery:approved'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - id: intake
+        name: Unpack and validate the submission
+        run: node scripts/gallery-intake.mjs
+        env:
+          # passed as data, never interpolated into the shell
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLUG: ${{ steps.intake.outputs.slug }}
+          TITLE: ${{ steps.intake.outputs.title }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "gallery/$SLUG"
+          git add "gallery/$SLUG"
+          git commit -m "gallery: add $SLUG" -m "From #$ISSUE"
+          git push origin "gallery/$SLUG"
+          gh pr create --title "gallery: $TITLE" --body "Adds \`gallery/$SLUG\` from #$ISSUE. Closes #$ISSUE."
+          gh issue comment "$ISSUE" --body "Approved. A pull request is open; the design goes live after it's merged and the site deploys."
+      - name: Report problems on the issue
+        if: failure() && steps.intake.outputs.error != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+          ERROR: ${{ steps.intake.outputs.error }}
+        run: |
+          printf '%s\n\n%s\n' "The gallery bot couldn't add this submission:" "$ERROR" > comment.md
+          gh issue comment "$ISSUE" --body-file comment.md
+          gh issue edit "$ISSUE" --remove-label "gallery:approved"

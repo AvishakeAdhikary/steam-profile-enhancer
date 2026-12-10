@@ -25,6 +25,7 @@ import {
 import { MEDIA, useMediaVersion } from "@/store/media";
 import { fitScale, layerRegion, type StudioStore } from "./store";
 import { MaskBrush } from "./mask-brush";
+import { AiCutoutButton } from "@/components/ai/ai-cutout";
 
 const BLENDS: GlobalCompositeOperation[] = ["source-over", "screen", "lighter", "multiply", "overlay", "soft-light", "hard-light", "color-dodge", "color-burn", "difference", "exclusion", "hue", "saturation", "color", "luminosity"];
 const ANIMS: { value: StillAnimKind; label: string }[] = [
@@ -94,16 +95,20 @@ export function LayersPanel({ store, onAddMedia, extra }: { store: StudioStore; 
               onClick={(e) => (e.stopPropagation(), st.updateLayer(l.id, { visible: !l.visible }))}
               className={cn("w-4 text-center", l.visible ? "text-signal" : "text-subtle")}
               title="toggle visibility"
+              aria-label={`${l.name}: visible`}
+              aria-pressed={l.visible}
             >
               {l.visible ? "●" : "○"}
             </button>
             <span className="font-hud text-[9px] uppercase text-subtle">{l.type.slice(0, 4)}</span>
-            <span className="min-w-0 flex-1 truncate">{l.name}</span>
-            <span className="hidden gap-1 group-hover:flex">
-              <button title="up" onClick={(e) => (e.stopPropagation(), st.moveLayer(l.id, 1))} className="text-subtle hover:text-foreground">↑</button>
-              <button title="down" onClick={(e) => (e.stopPropagation(), st.moveLayer(l.id, -1))} className="text-subtle hover:text-foreground">↓</button>
-              <button title="duplicate" onClick={(e) => (e.stopPropagation(), st.duplicateLayer(l.id))} className="text-subtle hover:text-foreground">⧉</button>
-              <button title="delete" onClick={(e) => (e.stopPropagation(), st.removeLayer(l.id))} className="text-subtle hover:text-destructive">✕</button>
+            <button type="button" aria-pressed={sel === l.id} onClick={(e) => (e.stopPropagation(), st.select(l.id))} className="min-w-0 flex-1 truncate text-left">
+              {l.name}
+            </button>
+            <span className="hidden gap-1 group-focus-within:flex group-hover:flex">
+              <button title="up" aria-label="move layer up" onClick={(e) => (e.stopPropagation(), st.moveLayer(l.id, 1))} className="min-h-6 min-w-6 text-subtle hover:text-foreground">↑</button>
+              <button title="down" aria-label="move layer down" onClick={(e) => (e.stopPropagation(), st.moveLayer(l.id, -1))} className="min-h-6 min-w-6 text-subtle hover:text-foreground">↓</button>
+              <button title="duplicate" aria-label="duplicate layer" onClick={(e) => (e.stopPropagation(), st.duplicateLayer(l.id))} className="min-h-6 min-w-6 text-subtle hover:text-foreground">⧉</button>
+              <button title="delete" aria-label="delete layer" onClick={(e) => (e.stopPropagation(), st.removeLayer(l.id))} className="min-h-6 min-w-6 text-subtle hover:text-destructive">✕</button>
             </span>
           </li>
         ))}
@@ -137,9 +142,12 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between font-hud text-[10px] uppercase tracking-widest text-subtle hover:text-foreground">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between font-hud text-[10px] uppercase tracking-widest text-subtle hover:text-foreground">
         <span>
-          <span className="text-signal">{open ? "▾" : "▸"}</span> {title}
+          <span className="text-signal" aria-hidden>
+            {open ? "▾" : "▸"}
+          </span>{" "}
+          {title}
         </span>
       </button>
       {open && <div className="space-y-2.5">{children}</div>}
@@ -292,6 +300,7 @@ function MediaInspector({ l, up, layout, W, H }: { l: MediaLayer; up: (p: Partia
         <AdjustSliders a={l.adjust} onChange={(adjust) => up({ adjust })} />
       </Section>
       <Section title="mask (keep / erase brush)" defaultOpen={!!l.maskId}>
+        <AiCutoutButton sourceId={l.sourceId} time={l.trimStart ?? 0} onSave={(maskId) => up({ maskId })} />
         <div className="flex items-center gap-2">
           <Button size="xs" onClick={() => setMaskOpen(true)}>
             {l.maskId ? "edit mask" : "paint mask"}
@@ -564,7 +573,7 @@ export function TimelineBar({ store, autoDuration }: { store: StudioStore; autoD
       </span>
       <div className="flex items-center gap-2">
         <span className="font-hud text-[10px] uppercase text-subtle">length</span>
-        <NumberInput className="w-24" value={+(scene.durationMs / 1000).toFixed(2)} min={0.2} max={60} step={0.1} suffix="s" onChange={(v) => st.setScene((s) => ({ ...s, durationMs: Math.round(Math.max(0.2, v) * 1000) }))} />
+        <NumberInput label="loop length in seconds" className="w-24" value={+(scene.durationMs / 1000).toFixed(2)} min={0.2} max={60} step={0.1} suffix="s" onChange={(v) => st.setScene((s) => ({ ...s, durationMs: Math.round(Math.max(0.2, v) * 1000) }))} />
         {autoDuration > 0 && Math.abs(autoDuration - scene.durationMs) > 20 && (
           <Button size="xs" variant="ghost" onClick={() => st.setScene((s) => ({ ...s, durationMs: Math.round(autoDuration) }))} title="match media length">
             ↺ {fmtMs(autoDuration)}

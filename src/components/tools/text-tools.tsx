@@ -63,7 +63,7 @@ export function NameTool() {
       <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
         <Panel n="01" title="your name">
           <div className="space-y-3">
-            <TextInput value={st.text} onChange={(e) => set({ ...st, text: e.target.value })} autoFocus />
+            <TextInput aria-label="nickname" value={st.text} onChange={(e) => set({ ...st, text: e.target.value })} autoFocus />
             <Field label="decoration">
               <div className="grid max-h-56 grid-cols-2 gap-1 overflow-auto pr-1">
                 {DECOR_FRAMES.map((f) => (
@@ -145,11 +145,11 @@ export function InfoBoxTool() {
           <Panel n="01" title="edit" right={<Counter n={n} max={LIMITS.infoBoxChars} />}>
             <div className="space-y-2">
               <div className="flex gap-2">
-                <TextInput className="flex-1" value={st.title} onChange={(e) => set({ ...st, title: e.target.value })} placeholder="box title" />
+                <TextInput aria-label="box title" className="flex-1" value={st.title} onChange={(e) => set({ ...st, title: e.target.value })} placeholder="box title" />
                 <CopyButton text={st.title} label="copy title" />
               </div>
               <BBToolbar target={ref} onChange={(body) => set({ ...st, body })} />
-              <TextArea ref={ref} rows={12} value={st.body} onChange={(e) => set({ ...st, body: e.target.value })} className="font-mono text-[13px]" placeholder="[h1]Hello[/h1]" />
+              <TextArea aria-label="info box text (BBCode)" ref={ref} rows={12} value={st.body} onChange={(e) => set({ ...st, body: e.target.value })} className="font-mono text-[13px]" placeholder="[h1]Hello[/h1]" />
               <div className="flex justify-end gap-2">
                 <CopyButton text={st.body} label="copy bbcode" />
               </div>
@@ -221,7 +221,7 @@ export function AboutTool() {
           <Panel n="01" title="summary">
             <div className="space-y-2">
               <BBToolbar target={ref} onChange={(body) => set({ ...st, body })} />
-              <TextArea ref={ref} rows={8} value={st.body} onChange={(e) => set({ ...st, body: e.target.value })} className="font-mono text-[13px]" />
+              <TextArea aria-label="about me text (BBCode)" ref={ref} rows={8} value={st.body} onChange={(e) => set({ ...st, body: e.target.value })} className="font-mono text-[13px]" />
               <div className="flex justify-end">
                 <CopyButton text={st.body} label="copy" />
               </div>
@@ -303,7 +303,7 @@ export function CenterTool() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           <Panel n="01" title="text">
-            <TextArea rows={5} value={st.text} onChange={(e) => set({ ...st, text: e.target.value })} />
+            <TextArea aria-label="text to center" rows={5} value={st.text} onChange={(e) => set({ ...st, text: e.target.value })} />
           </Panel>
           <Panel n="02" title="centred" right={<CopyButton text={out} label="copy" size="xs" />}>
             <SteamBox title={st.target === "title" ? out.split("\n")[0] : undefined} bbcode={st.target === "title" ? "" : out} width={width + 20} />
@@ -497,14 +497,16 @@ export function GuideEditorTool() {
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)_minmax(0,1fr)]">
         <Panel n="S" title="sections">
           <div className="space-y-2">
-            <TextInput value={st.title} onChange={(e) => set({ ...st, title: e.target.value })} />
+            <TextInput aria-label="guide title" value={st.title} onChange={(e) => set({ ...st, title: e.target.value })} />
             <ul className="space-y-1">
               {st.sections.map((s, i) => (
                 <li key={s.id} className={cn("group flex items-center gap-1 rounded border px-2 py-1 text-[12px]", s.id === sec.id ? "border-signal bg-signal-faint" : "border-transparent hover:bg-muted")} onClick={() => set({ ...st, active: s.id })}>
                   <span className="font-hud text-[10px] text-signal">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                  <button type="button" aria-pressed={s.id === sec.id} onClick={(e) => (e.stopPropagation(), set({ ...st, active: s.id }))} className="min-w-0 flex-1 truncate text-left">
+                    {s.title}
+                  </button>
                   {st.sections.length > 1 && (
-                    <button className="hidden text-subtle hover:text-destructive group-hover:block" onClick={(e) => (e.stopPropagation(), set({ ...st, sections: st.sections.filter((x) => x.id !== s.id), active: st.sections[0].id }))}>
+                    <button aria-label={`delete section ${s.title}`} className="hidden min-h-6 min-w-6 text-subtle hover:text-destructive group-focus-within:block group-hover:block" onClick={(e) => (e.stopPropagation(), set({ ...st, sections: st.sections.filter((x) => x.id !== s.id), active: st.sections[0].id }))}>
                       ✕
                     </button>
                   )}
@@ -525,9 +527,9 @@ export function GuideEditorTool() {
         </Panel>
         <Panel n="E" title="edit" right={<CopyButton text={sec.body} size="xs" />}>
           <div className="space-y-2">
-            <TextInput value={sec.title} onChange={(e) => upd({ title: e.target.value })} />
+            <TextInput aria-label="section title" value={sec.title} onChange={(e) => upd({ title: e.target.value })} />
             <BBToolbar target={ref} onChange={(body) => upd({ body })} />
-            <TextArea ref={ref} rows={20} value={sec.body} onChange={(e) => upd({ body: e.target.value })} className="font-mono text-[13px]" />
+            <TextArea aria-label="section text (BBCode)" ref={ref} rows={20} value={sec.body} onChange={(e) => upd({ body: e.target.value })} className="font-mono text-[13px]" />
           </div>
         </Panel>
         <Panel n="P" title="preview">

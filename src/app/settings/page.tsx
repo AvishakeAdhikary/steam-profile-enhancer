@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
 import { SettingsTool } from "@/components/tools/settings-tool";
+import { toolMetadata } from "@/lib/seo";
+import { ToolAbout } from "@/components/seo/tool-about";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata = toolMetadata("settings");
 
 export default function Page() {
-  return <SettingsTool />;
+  return (
+    <>
+      <SettingsTool />
+      <ToolAbout id="settings" />
+    </>
+  );
 }

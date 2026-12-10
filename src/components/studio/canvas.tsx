@@ -272,7 +272,7 @@ export function StudioCanvas({
         )}
         <span className="ml-auto flex items-center gap-1 normal-case">
           {(["fit", 0.5, 1, 2] as const).map((z) => (
-            <button key={String(z)} onClick={() => setZoom(z)} className={cn("rounded px-1.5 py-0.5", zoom === z ? "bg-signal text-on-signal" : "hover:text-foreground")}>
+            <button key={String(z)} onClick={() => setZoom(z)} className={cn("rounded px-1.5 py-0.5", zoom === z ? "bg-signal-solid text-on-signal" : "hover:text-foreground")}>
               {z === "fit" ? "fit" : `${z * 100}%`}
             </button>
           ))}
